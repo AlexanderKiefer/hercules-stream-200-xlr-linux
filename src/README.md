@@ -7,7 +7,9 @@ and runtime: [../docs/RUNTIME.md](../docs/RUNTIME.md).
 |---|---|
 | `ui.py` | Entry point: checks, config, single instance, tray start. |
 | `stream200.py` | USB transport, telemetry, control map, daemon, stream routing, console status. |
-| `xlr_source.py` | Microphone source and one output per device track. |
+| `xlr_source.py` | Microphone source, audience mix as an input and one output per device track. |
+| `mic.py` | Settings of the microphone: templates, frames for the device, `mic.json`. |
+| `micwin.py` | The window for them. |
 | `audio.py` | `pactl` backend: streams, volume, mute, button actions. |
 | `panel.py` | Draws the display: background, icons, labels, bar colours. |
 | `mutes.py` | Mute switches and button LEDs inside the device. |

@@ -136,11 +136,11 @@ def _person(p, x, y, size, ink, ground=None):
 
 
 def one_person(p, x, y, ink):
-    """Creator: one person and a microphone."""
-    _person(p, x - 10, y, 1.1, ink)
-    p.box((x + 6, y + 3, x + 13, y + 14), 4, ink)
-    p.line([(x + 9.5, y + 14), (x + 9.5, y + 22)], ink, 2)
-    p.line([(x + 5, y + 22), (x + 14, y + 22)], ink, 2)
+    """Creator: one person and a microphone, x is the middle of both."""
+    _person(p, x - 6, y, 1.1, ink)
+    p.box((x + 10, y + 3, x + 17, y + 14), 4, ink)
+    p.line([(x + 13.5, y + 14), (x + 13.5, y + 22)], ink, 2)
+    p.line([(x + 9, y + 22), (x + 18, y + 22)], ink, 2)
 
 
 def group(p, x, y, ink, ground):
@@ -214,7 +214,7 @@ def body(th, place):
     p.box((612, 148, 627, 169), 3, face, ink, 2)               # the front sheet is at the top right
     p.line([(582, 216), (582, 320)], edge, 1.5)
 
-    one_person(p, 555, 246, ink)
+    one_person(p, 549, 246, ink)
     group(p, 615, 247, ink, face)
     on = lit("side", "headset")
     p.arc(*DIAL, DIAL_R, 122, 58, th.accent if on else "#c4c4cc", 9)

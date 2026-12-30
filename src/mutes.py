@@ -103,6 +103,12 @@ class Mutes:
                 self.queue = deque(q for q in self.queue if q[:28] != f[:28])
                 self.queue.append(f)
 
+    def voice(self, frames):
+        """Settings of the microphone (mic.frames). Older ones still waiting are out of date.
+        Its last frame is op 0x04 like a mute, so compare all of it: no mute may get lost."""
+        self.queue = deque(q for q in self.queue if q[5] != 3 and q != frames[-1])
+        self.queue.extend(frames)
+
     def lane(self, track):
         """Where the track is muted: 0 nowhere, 1 creator mix, 2 audience mix, 3 both. Pressing a
         knob mutes its track in the selected mix only; the device does that by itself."""
@@ -136,6 +142,11 @@ def selftest():
         "2800000001040000" "0000000004000000" + "00" * 16 + "0080000000800000")
     ok = ok and led_frame(LED_SPEAKER, LED_SPEAKER, 0).hex() == (
         "2000000001060000" "0000000001000000" "0000010000000100" "0000000000000000")
+    m.queue.clear()
+    m.queue.append(mute_frame(1, True))
+    for n in (1, 2):                                # only the newest microphone settings are sent
+        m.voice([bytes((0, 0, 0, 0, 1, op, 0, n if op == 3 else 0)) for op in (3, 3, 4)])
+    ok = ok and [f[5:8:2] for f in list(m.queue)[1:]] == [b"\3\2", b"\3\2", b"\4\0"] and m.queue[0] == mute_frame(1, True)
     m.queue.clear()
     for p in range(50):
         m.level(3, p, None if p else 7)

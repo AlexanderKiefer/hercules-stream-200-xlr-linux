@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Microphone window** (button **Microphone**): type with 48 V, gain with a level and a dot that shows whether anything is sent, noise gate, compressor, limiter and an
+  equalizer with up to 12 points. Six templates, own ones can be saved. The device does the work, changes are heard at
+  once and are sent again at every start.
+- **`Hercules_Audience`**, an input with only the audience mix, for example for OBS. See the guide.
+
+### Changed
+- Compact view: the names appear below the mouse pointer and a little later, the Creator symbol is centred.
+
 ## [1.5.0] - 2026-12-30
 
 ### Added

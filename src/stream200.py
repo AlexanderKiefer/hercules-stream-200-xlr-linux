@@ -481,9 +481,10 @@ class Transport:
         return self.pid
 
     def _send_mic_init(self):
-        # Gleiche Pakete und Reihenfolge wie hercules_replay2.py
-        for i, h in enumerate(MIC_INIT_PACKETS):
-            p = bytearray(bytes.fromhex(h))
+        # Gleiche Pakete und Reihenfolge wie hercules_replay2.py, die ersten 13 mit den Einstellungen aus mic.json
+        import mic
+        for i, h in enumerate(mic.frames(mic.load()[0]) + [bytes.fromhex(h) for h in MIC_INIT_PACKETS[13:]]):
+            p = bytearray(h)
             p[6] = (i + 1) & 0xFF
             try:
                 self.write(bytes(p))
@@ -663,6 +664,10 @@ class _Daemon:
         if kind == "button" and what in (*ACTION_BTNS, "mute", "page", "link", "creator"):
             if val in ("press", "release"):
                 self.handle((kind, what, val), page)
+        elif kind == "mic":                     # the microphone window; it also keeps them in mic.json
+            import mic
+            if self.mutes:
+                self.mutes.voice(mic.frames(mic.clean(what)))
         elif kind == "page" and isinstance(what, int) and self.pages:
             self.page = what % len(self.pages)
         elif kind in ("push", "set") and what in range(N_LANES):
@@ -1491,6 +1496,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
     import xlr_source as _xlr_source
     _xlr_source.wait_ready()
     _mic = _xlr_source.ensure_xlr_pure()
+    _xlr_source.ensure_audience()
     _sinks = _xlr_source.ensure_sinks()
     if _mic and hw_sink("system") in _sinks:
         try:

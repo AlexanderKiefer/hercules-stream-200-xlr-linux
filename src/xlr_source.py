@@ -1,4 +1,5 @@
-"""Create the measured Stream 200 XLR microphone source (AUX4/AUX5 only).
+"""Create the inputs and outputs for the Stream 200 XLR: the microphone alone (AUX4/AUX5), the audience mix
+(AUX0/AUX1) and one output per device track.
 
 Only invoked by the Stream 200 daemon. Never changes default source, USB state,
 other modules or existing sources. Repeated starts are safe.
@@ -8,6 +9,7 @@ import subprocess
 import time
 
 SOURCE_NAME = "Hercules_XLR_Pure"
+AUDIENCE_NAME = "Hercules_Audience"            # what the stream hears, for OBS
 USB_ID = ("06f8", "e054")
 CHANNELS = 10
 HINT = ("select the 'Multichannel' or 'Pro Audio' profile for the Hercules Stream 200 XLR "
@@ -73,48 +75,59 @@ def _pair(chmap, first):
 
 
 def ensure_xlr_pure():
+    return _ensure_source(SOURCE_NAME, 4, "aux4,aux5")
+
+
+def ensure_audience():
+    """Not a microphone, others would hear themselves. Linux does not choose it by itself: created inputs
+    have no priority there, the input of the device has one (seen with pw-dump on SteamOS)."""
+    return _ensure_source(AUDIENCE_NAME, 0, "front-left,front-right")
+
+
+def _ensure_source(name, first, channel_map):
+    """A stereo input from the capture channels first and first + 1 of the device (0-based)."""
     try:
         r = _run("pactl", "list", "short", "sources")
         full = _run("pactl", "list", "sources")
         if r.returncode or full.returncode:
-            print("XLR Pure: pactl unavailable: " + (r.stderr or full.stderr).strip())
+            print(name + ": pactl unavailable: " + (r.stderr or full.stderr).strip())
             return False
         sources = [parts[1] for line in r.stdout.splitlines()
                    if len(parts := line.split("\t")) >= 2]
         masters = find_masters(full.stdout)
         if len(masters) != 1:
-            print("XLR Pure: expected one Hercules multichannel source, got %d; skipped" % len(masters))
+            print("%s: expected one Hercules multichannel source, got %d; skipped" % (name, len(masters)))
             if not masters:
                 print("  " + HINT)
             return False
         master, chmap = masters[0]
-        pair = _pair(chmap, 4)              # capture channels 5/6 = the microphone alone
+        pair = _pair(chmap, first)
         # Do not replace a user's existing source or risk creating a duplicate.
-        if SOURCE_NAME in sources:
+        if name in sources:
             # Confirm its module arguments before treating it as ours.
             modules = _run("pactl", "list", "modules", "short")
-            expected = ("master_channel_map=" + pair, " channel_map=aux4,aux5", "remix=no")
+            expected = ("master_channel_map=" + pair, " channel_map=" + channel_map, "remix=no")
             good = (modules.returncode == 0 and any(
-                "module-remap-source" in ln and "source_name="+SOURCE_NAME in ln
+                "module-remap-source" in ln and "source_name=" + name + " " in ln
                 and "master="+master in ln and all(k in ln for k in expected)
                 for ln in modules.stdout.splitlines()))
             if not good:
-                print("XLR Pure: existing source has unverified mapping; leaving it untouched")
+                print(name + ": existing source has unverified mapping; leaving it untouched")
             return good
         args = ["pactl", "load-module", "module-remap-source",
                 "master=" + master,
-                "source_name=" + SOURCE_NAME,
+                "source_name=" + name,
                 "channels=2", "master_channel_map=" + pair,
-                "channel_map=aux4,aux5", "remix=no",
-                "source_properties=device.description=" + SOURCE_NAME]
+                "channel_map=" + channel_map, "remix=no",
+                "source_properties=device.description=" + name]
         r = _run(*args)
         if r.returncode:
-            print("XLR Pure: failed to create source: " + r.stderr.strip())
+            print(name + ": failed to create source: " + r.stderr.strip())
             return False
-        print("XLR Pure: created %s (AUX4/AUX5, module %s)" % (SOURCE_NAME, r.stdout.strip()))
+        print("%s: created (%s, module %s)" % (name, pair, r.stdout.strip()))
         return True
     except (OSError, subprocess.TimeoutExpired) as exc:
-        print("XLR Pure: " + str(exc))
+        print(name + ": " + str(exc))
         return False
 
 
@@ -186,6 +199,30 @@ def selftest():
           == ["alsa_loopback_device." + raw]                                          # SteamOS
           and names(noise + node("Source", raw, chans=2)) == []                       # stereo profile
           and _pair(find_masters(node("Sink", "x", first="ch"))[0][1], 4) == "ch4,ch5")
+    global _run
+    real, calls = _run, []
+
+    class R:
+        returncode, stderr = 0, ""
+
+        def __init__(self, out):
+            self.stdout = out
+
+    def fake(*args):
+        calls.append(args)
+        return R({("pactl", "list", "sources"): node("Source", raw),
+                  ("pactl", "list", "short", "sources"): "1\t%s\tx\n2\t%s\tx\n" % (raw, SOURCE_NAME),
+                  ("pactl", "list", "modules", "short"): "9\tmodule-remap-source\tmaster=%s source_name=%s channels=2 "
+                  "master_channel_map=aux4,aux5 channel_map=aux4,aux5 remix=no\n" % (raw, SOURCE_NAME)}.get(args, "7"))
+    _run = fake
+    try:
+        ok = ensure_xlr_pure() and not [c for c in calls if "load-module" in c] and ok        # is there already
+        ok = ensure_audience() and ok
+        load = [c for c in calls if "load-module" in c]
+        ok = ok and len(load) == 1 and {"source_name=Hercules_Audience", "master=" + raw, "master_channel_map=aux0,aux1",
+                                        "remix=no"} <= set(load[0])
+    finally:
+        _run = real
     print("  xlr source lookup: %s" % ("OK" if ok else "FAIL"))
     return ok
 

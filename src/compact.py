@@ -160,7 +160,7 @@ class CompactView(D.DeviceView):
         mid = lambda name: ((places[name][0] + places[name][2]) / 2, (places[name][1] + places[name][3]) / 2)
         up, side = (9, 6) if self.upright else (17, 0)       # room for the headphones
         x, y = mid("creator")
-        D.one_person(p, x - side, y - up, ink)
+        D.one_person(p, x - side / 2, y - up, ink)
         x, y = mid("audience")
         D.group(p, x - side, y - up, ink, face)
         D.speaker(p, *mid("mute"), ink, th.accent)

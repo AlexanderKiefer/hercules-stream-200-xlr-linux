@@ -128,6 +128,38 @@ dem Einschalten wieder her. Stummschaltungen bleiben, wie sie sind.
 Beim Start öffnet sich das Fenster so, wie du es zuletzt genutzt hast, im Streamer-Modus oder nicht. Schließt du es, läuft die
 Software im Tray weiter. Unter **Einstellungen** lässt sich das Fenster immer im Vordergrund halten.
 
+## Mikrofon einstellen
+
+Der Knopf **Mikrofon** öffnet ein eigenes Fenster. Alles wirkt sofort und bleibt erhalten, **Speichern** ist nicht nötig.
+Das Hercules rechnet selbst, der PC wird nicht belastet.
+
+1. **Typ** wählen. Für den Hercules-Pre-Amp und Kondensatormikrofone braucht es 48 V: Typ mit „48 V“ wählen **und** den
+   48-V-Knopf hinten am Gerät eindrücken. Für ein Bändchenmikrofon 48 V nie einschalten.
+2. **Gain** so einstellen, dass der Pegel beim normalen Sprechen „gut“ zeigt.
+3. **Vorlage** wählen, zum Beispiel „Radio, hell“. Typ und Gain bleiben dabei, wie sie sind.
+
+| Teil | Wirkung |
+|---|---|
+| Noise Gate | Schließt, wenn du nicht sprichst: weniger Tastatur und Lüfter. |
+| Kompressor | Macht laute Wörter leiser und hebt den Rest an. |
+| Limiter | Die Stimme wird nie lauter als die Schwelle. |
+| Equalizer | Klang der Stimme. Doppelklick in den freien Raum legt einen Punkt an, Doppelklick auf einen Punkt entfernt ihn, Ziehen verschiebt ihn. |
+
+Der Punkt beim Pegel zeigt, ob gerade etwas durchkommt: grün wird übertragen, grau nicht. Schieb das **Noise Gate** so weit
+hoch, bis er beim Tippen grau bleibt und beim Sprechen grün wird.
+
+**Alle Werte** zeigt jeden Wert einzeln. **Speichern als…** legt eine eigene Vorlage an, die festen Vorlagen ändern sich nie.
+
+## Audience-Mix in OBS
+
+Der Eingang **Hercules_Audience** liefert genau das, was dein Stream hören soll: alle Spuren so laut, wie du sie im
+Audience-Mix einstellst.
+
+1. In OBS eine **Audio-Eingabeaufnahme** anlegen und **Hercules_Audience** wählen.
+2. Desktop-Audio und Mikrofon in OBS ausschalten. Beide sind schon im Mix, sonst ist alles doppelt.
+
+Nimm den Eingang nicht als Mikrofon in Discord, sonst hören sich die anderen selbst.
+
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
@@ -138,7 +170,7 @@ Software im Tray weiter. Unter **Einstellungen** lässt sich das Fenster immer i
 | Dich hört trotzdem niemand, der XLR-Balken im Streamer-Modus bleibt leer | `alsamixer` öffnen, mit F6 das Hercules wählen, F4 drücken und jeden stummen Aufnahmekanal einschalten (Leertaste oder M) |
 | Niemand hört dich | **Mute XLR** und das Mikrofon in Discord prüfen |
 | Display zeigt das Herstellerbild | 8 Sekunden warten, sonst Software neu starten |
-| Nach dem Ausstecken sind Lautstärken anders | Das Gerät vergisst sie ohne Strom, einmal neu einstellen |
+| Nach dem Ausstecken sind Lautstärken anders | Etwa 10 Sekunden warten, die Software stellt sie wieder her. Der Kopfhörerregler gehört nicht dazu |
 
 Hilft das nicht, starte die Software mit `--debug` und melde das Problem mit dem neuesten Protokoll aus
 `~/.local/state/hercules-stream/`.
@@ -147,4 +179,4 @@ Hilft das nicht, starte die Software mit `--debug` und melde das Problem mit dem
 
 - Andere Distributionen als SteamOS
 - Line In, Optisch, Music und Aux als Regler
-- Ein fertiger Eingang mit nur dem Audience-Mix, etwa für OBS, fehlt noch
+- Der Eingang **Hercules_Audience** in OBS (am Gerät mit einem Testton geprüft)

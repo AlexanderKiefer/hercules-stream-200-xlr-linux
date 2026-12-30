@@ -112,8 +112,9 @@ def guide_url():
 class Tooltip:
     """Hover tooltip — pure Tk, no dependency."""
 
-    def __init__(self, widget, text, delay=450):
-        self.w, self.text, self.delay = widget, text, delay
+    def __init__(self, widget, text, delay=450, pointer=False):
+        """pointer = below the mouse pointer instead of below the widget"""
+        self.w, self.text, self.delay, self.pointer = widget, text, delay, pointer
         self.tip = self.after_id = None
         widget.bind("<Enter>", self._enter, add="+")
         widget.bind("<Leave>", self._leave, add="+")
@@ -126,8 +127,11 @@ class Tooltip:
     def _show(self):
         if self.tip or not self.text:
             return
-        x = self.w.winfo_rootx() + 18
-        y = self.w.winfo_rooty() + self.w.winfo_height() + 4
+        x, top, y = (self.w.winfo_rootx() + 18, self.w.winfo_rooty(),
+                     self.w.winfo_rooty() + self.w.winfo_height() + 4)
+        if self.pointer:
+            x, top = self.w.winfo_pointerxy()
+            x, y = x + 4, top + 22                  # free of the arrow
         self.tip = tk.Toplevel(self.w)
         self.tip.wm_overrideredirect(True)
         self.tip.wm_geometry("+%d+%d" % (x, y))
@@ -137,7 +141,7 @@ class Tooltip:
         self.tip.update_idletasks()              # stay on the screen
         x = min(x, self.w.winfo_screenwidth() - self.tip.winfo_reqwidth() - 8)
         if y + self.tip.winfo_reqheight() > self.w.winfo_screenheight() - 8:
-            y = self.w.winfo_rooty() - self.tip.winfo_reqheight() - 4
+            y = top - self.tip.winfo_reqheight() - 4
         self.tip.wm_geometry("+%d+%d" % (x, y))
 
     def _leave(self, _=None):
@@ -441,6 +445,7 @@ class ConfigUI:
         self.nav = [ttk.Button(nav, text=T(t), command=c) for t, c in
                     (("Device", lambda: self.choose_place(self.place)),
                      ("Display", lambda: self.nb.select(len(self.page_vars))),
+                     ("Microphone", self.open_mic),
                      ("Plugins", lambda: self.nb.select(len(self.page_vars) + 3)),
                      ("Settings", lambda: self.nb.select(len(self.page_vars) + 2)))]
         for b in self.nav:
@@ -509,7 +514,7 @@ class ConfigUI:
             self.canvas.pack_forget()
             self.view = view = compact.CompactView(self.canvas.master, self.th, self.rend.icon_rgba,
                                                    self.streamer["form"] == "upright")
-            view.toggle, self.hint = self.toggle_lock, Tooltip(view, "", 400)
+            view.toggle, self.hint = self.toggle_lock, Tooltip(view, "", 900, pointer=True)
             view.hint = self._hint
             view.pack()
         self.view.form, self.view.locked = self.next_form, self.view.wrap(self._operate)
@@ -657,6 +662,16 @@ class ConfigUI:
         if name and name.strip():
             var.set(name.strip())
             self.schedule()
+
+    def open_mic(self):
+        """The window for gain, noise gate and so on, only one at a time."""
+        import micwin
+        w = getattr(self, "mic_window", None)
+        if w and w.winfo_exists():
+            w.lift()
+            w.focus_set()
+        else:
+            self.mic_window = micwin.MicWindow(self.root, self.th, tip)
 
     def choose_place(self, place):
         """Show the settings of a control of the device."""

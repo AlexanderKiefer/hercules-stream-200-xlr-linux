@@ -24,7 +24,8 @@ play. The host only assigns tracks to knobs.
 - **Capture channels:** AUX0/1 audience mix, 2/3 creator mix, 4/5 microphone, 6/7 line in, 8/9 aux.
 
 A `hw:<track>` lane never touches a PipeWire volume. `mute:hw:mic` mutes only `Hercules_XLR_Pure`,
-the microphone source for other apps. `src/xlr_source.py` creates that source and the track outputs.
+the microphone source for other apps. `src/xlr_source.py` creates that source, `Hercules_Audience` (the audience mix)
+and the track outputs.
 `_Zuordner` moves streams listed in `[stream200] routes` and re-checks each for 15 s, because Discord
 was seen falling back to the default output. Moving a stream twice within ~0.1 s also causes that.
 
@@ -55,6 +56,26 @@ creator selected). The display shows that on the bars of this mix.
   Windows app only sends 1), 60 / 64 = left / right, 0..100. Sent about every 90 ms by the Windows app.
   Here -60..0 dB is mapped to 0..100; the scale of the Windows app is unknown.
 - **op 0x05 type 0x40:** volume mark of such a knob, byte 68: 0..10000.
+
+## Microphone (`src/mic.py`)
+
+Read from the Windows software on 2026-12-30. One set is 12 op-0x03 frames (88 bytes, one per equalizer band) and one
+constant op-0x04 frame. The whole set is always sent. Values are little endian, float32 unless noted.
+
+| Offset | Meaning |
+|---|---|
+| 12 | u32, which fields count: `0x7fff` with band 0, `0x400` for the other bands |
+| 16 | u32 gain, 0 to 24 dB |
+| 20, 24, 28 | noise gate: threshold -100 to -32 dB, attack, release 1 to 250 ms |
+| 32, 36, 44, 48, 52 | compressor: threshold -40 to 0 dB, ratio 1 to 10, attack, release, boost 0 to 18 dB |
+| 40 | u32, always 1 |
+| 56, 58 | bytes: band 0 to 11, filter (0 off, 1 high pass, 2 low pass, 3 peak, 4 low shelf, 5 high shelf) |
+| 60, 64, 68 | frequency 20 to 20000 Hz, Q 0.1 to 10, boost -15 to 15 dB |
+| 72 | u32, 1 = 48 V (the button on the back must be pressed, too) |
+| 76, 80, 84 | limiter: threshold -30 to 0 dB, attack, release 1 to 250 ms |
+
+Measured on the device: gain, 48 V, gate, compressor boost, every filter type and band 12 work. A high shelf at 5 kHz with
++15 dB lifts less than the curve shows, +6 dB fits.
 
 ## Display
 
