@@ -80,6 +80,7 @@ def load_config(cfgpath):
 def selftest():
     """Offline: the bundled config parses and every module's own checks pass."""
     import actions
+    import backup
     import render
     import stream200
     ok = audio.selftest()
@@ -110,6 +111,7 @@ def selftest():
     import themes
     ok = i18n.selftest() and ok
     ok = profiles.selftest() and ok
+    ok = backup.selftest() and ok
     ok = themes.selftest() and ok
     ok = mutes.selftest() and ok
     ok = livelink.selftest() and ok

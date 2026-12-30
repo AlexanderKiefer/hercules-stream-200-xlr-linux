@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Settings, **Backup**: everything in one file and back again, on another PC, too. **Share profile** makes a file to give
+  away, without commands, addresses and names from Discord. The sign-in to OBS and Discord is never in these files.
+- One automatic backup, renewed when something has changed. It is under **Restore…**.
 - The tip of a level bar stays at the top for a moment and then falls, as on the device. In the small bar, too.
 
 ### Changed

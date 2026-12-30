@@ -81,6 +81,21 @@ Click the tray icon, then **Configure…**.
 - **Profiles:** **New…** makes a copy. A profile is in use as soon as you select it.
 - **Reset to default** exists only for the Default profile. The previous state stays as `config.toml.bak`.
 
+### Backup and sharing
+
+Under **Settings**, row **Backup**:
+
+- **Back up…** puts everything into one file: profiles, pictures, sounds, own themes and the microphone. Best keep a copy
+  outside the PC, too.
+- **Restore…** brings it all back, on another PC, too.
+- **Automatic backup:** the software makes one by itself and replaces it when something has changed. There is only ever
+  this one, you find it under **Restore…**. After restoring it holds your state before.
+- **Share profile…** is for giving away and holds only the profile you see. Commands, websites and files on buttons and
+  channels and members of Discord are left out. For the other person it is added as a new profile.
+
+The sign-in to OBS and Discord is never in the file, connect both again on a new PC. Volumes are not in it either. If a
+file starts something on your PC, the software shows you what before. With files from others, choose **No** when in doubt.
+
 The software starts at login only if you switch that on under **Settings** or in the tray menu.
 
 ## Button actions

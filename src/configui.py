@@ -22,6 +22,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, colorchooser, simpledialog
@@ -38,6 +39,7 @@ except ImportError:                                        # <3.11 source instal
 
 from PIL import Image, ImageDraw, ImageTk                  # noqa: E402
 import actions                                              # noqa: E402
+import backup                                               # noqa: E402
 import choices                                              # noqa: E402
 import daemonctl                                            # noqa: E402
 import updates
@@ -1439,6 +1441,16 @@ class ConfigUI:
         tip(Help(row, self.th).at("left"), T("Which pages the small view of the streamer mode shows, several at once if "
                                              "you like. The symbol beside the padlock changes the view."))
         self._name_pages()
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=(0, 14))
+        ttk.Label(row, text=T("Backup:")).pack(side="left", padx=(0, 8))
+        for text, do in ((T("Back up…"), self.back_up), (T("Restore…"), lambda: self.choose_backup(row.winfo_children()[2])),
+                         (T("Share profile…"), self.share)):
+            ttk.Button(row, text=text, command=do).pack(side="left", padx=(0, 6))
+        tip(Help(row, self.th).at("left"), T("Everything in one file: profiles, pictures, sounds, own themes and the microphone. "
+                                             "The sign-in to OBS and Discord is never in it.\n\nThe software also makes one by itself and "
+                                             "renews it when something has changed.\n\nShare profile: only the "
+                                             "profile you see, to give away."))
 
         def line(text, pady=(0, 4), **kw):
             ttk.Label(f, text=text, wraplength=SIDE_W, justify="left", **kw).pack(anchor="w", pady=pady)
@@ -1461,10 +1473,12 @@ class ConfigUI:
         row.pack(anchor="w", pady=2)
         link(T("Quick guide"), guide_url(), row)
         link(T("Report a problem"), PROJECT_URL + "/issues", row)
-        link(T("Project page on GitHub"), PROJECT_URL)
         line(T("Based on hercules-stream-linux by cont1nuity, made for the Hercules Stream 100."),
              pady=(8, 2))
-        link(T("Original project"), ORIGINAL_URL)
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=2)
+        link(T("Original project"), ORIGINAL_URL, row)
+        link(T("Project page on GitHub"), PROJECT_URL, row)
         line(T("Free software under the GNU General Public License, version 3 or later. "
                "Font: Noto Sans (SIL Open Font License 1.1)."), pady=(8, 0), foreground=self.th.muted)
 
@@ -1991,6 +2005,115 @@ class ConfigUI:
         self.status.config(text=T("Default profile reset."),
                            foreground=self.th.ok)
 
+    # ------------------------------------------------------------ backup
+
+    def _saved_first(self, title):
+        """The file gets what is on disk: save the edits before? False = stop."""
+        if not self._dirty():
+            return True
+        keep = messagebox.askyesnocancel(title, T("Save the changes to '%s' first?") % (self.profile or self._short(self.path)))
+        return keep is not None and (not keep or self._write())
+
+    def _backup_file(self, title, name):
+        kinds = [(T("Backup"), "*.tar.gz"), (T("All files"), "*")]
+        documents = os.path.expanduser("~/Documents")
+        try:
+            documents = subprocess.run(["xdg-user-dir", "DOCUMENTS"], capture_output=True, text=True, timeout=2).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            pass
+        start = documents if os.path.isdir(documents) else os.path.expanduser("~")
+        if name is None:
+            return filedialog.askopenfilename(parent=self.root, title=title, initialdir=start, filetypes=kinds)
+        path = filedialog.asksaveasfilename(parent=self.root, title=title, initialdir=start, initialfile=name, filetypes=kinds)
+        return path + ".tar.gz" if path and not path.endswith((".gz", ".tgz")) else path
+
+    def _back_up(self, title, name, *what):
+        path = self._backup_file(title, name)
+        if not path:
+            return
+        try:
+            done = backup.write(path, *what)
+        except (OSError, ValueError, TypeError) as e:
+            messagebox.showerror(title, T("The backup was not made: %s") % e)
+            return
+        text = [T("Saved: %s") % self._short(path), T("Profiles: %d, pictures and sounds: %d") % (done["profiles"], done["files"])]
+        if what:
+            text.append(T("Names of pages, buttons, programs and OBS scenes are in the file."))
+        for head, names in ((T("Left out because it is personal:"), done["gone"]), (T("Not found or not usable:"), done["missing"])):
+            if names:
+                text.append(head + "\n" + "\n".join(names[:12]) + ("\n…" if len(names) > 12 else ""))
+        messagebox.showinfo(title, "\n\n".join(text))
+
+    def back_up(self):
+        title = T("Backup")
+        if self._saved_first(title):
+            self._back_up(title, "hercules-backup-%s.tar.gz" % time.strftime("%Y-%m-%d"))
+
+    def share(self):
+        self._sync_all()
+        name = self.profile or "Shared"
+        self._back_up(T("Share profile"), "hercules-%s.tar.gz" % name.replace(" ", "-"), name, self.cfg)
+
+    def _auto_backup(self):
+        """What is saved, if it has changed. The thread never touches the window."""
+        if self.profile:
+            threading.Thread(target=backup.auto, daemon=True).start()
+
+    def choose_backup(self, button):
+        """The one the software made by itself or a file."""
+        own = backup.own()
+        if not own:
+            return self.restore()
+        self._menu(button.winfo_rootx(), button.winfo_rooty() + button.winfo_height() + 2,
+                   [(T("Automatic backup, %s") % own[1], lambda: self.restore(own[0])), (T("Choose a file…"), self.restore)])
+
+    def restore(self, path=None):
+        title = T("Restore")
+        path = path or self._backup_file(title, None)
+        if not path:
+            return
+        try:
+            b = backup.Backup(path)              # before saving, that renews the automatic one
+        except ValueError as e:
+            messagebox.showerror(title, str(e))
+            return
+        if not self._saved_first(title):
+            return
+        if not messagebox.askokcancel(title, T("Add the profile '%s'? Your own profiles stay as they are.") % b.active
+                                      if b.kind == "profile" else
+                                      T("Backup of %s, profiles: %s\n\nThey replace your profiles of the same name, and language, "
+                                        "theme and microphone become as in the backup. Your present state is kept as a backup.")
+                                      % (b.made, ", ".join(b.cfgs))):
+            return
+        starts = b.starts()
+        if starts:
+            shown = "\n".join(s if len(s) < 90 else s[:89] + "…" for s in starts[:12]) + ("\n…" if len(starts) > 12 else "")
+            keep = messagebox.askyesnocancel(title, T("Buttons in this file start something on your PC:\n\n%s\n\nKeep them? "
+                                                      "Choose No if the file is not from you and you do not know what they do.") % shown,
+                                             icon="warning", default="no")
+            if keep is None:
+                return
+            if not keep:
+                b.harmless()
+        try:
+            name, before = b.restore(self.cfg)
+        except Exception as e:                   # the files are as before
+            messagebox.showerror(title, T("Nothing was restored: %s") % e)
+            return
+        try:
+            profiles.activate(name)
+            i18n.set_language(b.language or i18n.language())
+            self._load(name)
+        except Exception as e:
+            messagebox.showerror(title, T("Cannot load '%s': %s") % (name, e))
+            return
+        self._build_again()
+        if daemonctl.restart_daemon():           # it sends the microphone settings, too
+            self._sent = self._clean
+            self._live_soon(4000)
+        self.status.config(text=T("Restored. The state before is in the automatic backup now.") if before else
+                           T("Profile '%s' created, it is in use now.") % name, foreground=self.th.ok)
+
     # ------------------------------------------------------------ save / revert
 
     def _save(self):
@@ -2017,6 +2140,7 @@ class ConfigUI:
             self._clean = toml_dump(self.cfg)
             with open(self.path, "w", encoding="utf-8") as f:
                 f.write(self._clean)
+            self._auto_backup()
             return True
         except Exception as e:
             messagebox.showerror(T("Save failed"), str(e))
@@ -2090,6 +2214,7 @@ def main():
     root = tk.Tk()
     ui = ConfigUI(root, cfg, path)
     ui.lock = lock
+    root.after(5000, ui._auto_backup)        # new after a change of the microphone or of the file by hand
     if os.path.exists(locked_marker()):
         ui.toggle_lock()
     daemonctl.bring_up(root, ui.in_front)

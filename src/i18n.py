@@ -68,6 +68,52 @@ def table(code):
 
 
 DE = {
+    # backup
+    "Automatic backup, %s": "Automatisches Backup, %s",
+    "Restored. The state before is in the automatic backup now.": "Wiederhergestellt. Der Stand davor ist jetzt im automatischen Backup.",
+    "Choose a file…": "Datei wählen…",
+    "Backup:":
+        "Backup:",
+    "Backup":
+        "Backup",
+    "Back up…":
+        "Sichern…",
+    "Restore…":
+        "Wiederherstellen…",
+    "Restore":
+        "Wiederherstellen",
+    "Share profile…":
+        "Profil teilen…",
+    "Share profile":
+        "Profil teilen",
+    "All files":
+        "Alle Dateien",
+    "Everything in one file: profiles, pictures, sounds, own themes and the microphone. The sign-in to OBS and Discord is never in it.\n\nThe software also makes one by itself and renews it when something has changed.\n\nShare profile: only the profile you see, to give away.":
+        "Alles in einer Datei: Profile, Bilder, Töne, eigene Themes und das Mikrofon. Die Anmeldung bei OBS und Discord ist nie dabei.\n\nDie Software macht auch selbst eins und erneuert es, wenn sich etwas geändert hat.\n\nProfil teilen: nur das angezeigte Profil, zum Weitergeben.",
+    "The backup was not made: %s":
+        "Das Backup wurde nicht erstellt: %s",
+    "Saved: %s":
+        "Gespeichert: %s",
+    "Profiles: %d, pictures and sounds: %d":
+        "Profile: %d, Bilder und Töne: %d",
+    "Names of pages, buttons, programs and OBS scenes are in the file.":
+        "Namen von Seiten, Tasten, Programmen und OBS-Szenen stehen in der Datei.",
+    "Left out because it is personal:":
+        "Weggelassen, weil es persönlich ist:",
+    "Not found or not usable:":
+        "Nicht gefunden oder nicht verwendbar:",
+    "Add the profile '%s'? Your own profiles stay as they are.":
+        "Das Profil '%s' hinzufügen? Deine eigenen Profile bleiben, wie sie sind.",
+    "Backup of %s, profiles: %s\n\nThey replace your profiles of the same name, and language, theme and microphone become as in the backup. Your present state is kept as a backup.":
+        "Backup vom %s, Profile: %s\n\nSie ersetzen deine gleichnamigen Profile, auch Sprache, Aussehen und Mikrofon werden wie im Backup. Dein jetziger Stand wird vorher als Backup gesichert.",
+    "Buttons in this file start something on your PC:\n\n%s\n\nKeep them? Choose No if the file is not from you and you do not know what they do.":
+        "Tasten in dieser Datei starten etwas auf deinem PC:\n\n%s\n\nBehalten? Wähle Nein, wenn die Datei nicht von dir ist und du nicht weißt, was sie tun.",
+    "Nothing was restored: %s":
+        "Es wurde nichts wiederhergestellt: %s",
+    "This is not a backup of this software, or it is damaged.":
+        "Das ist kein Backup dieser Software, oder es ist beschädigt.",
+    "This backup was made by a newer version. Update the software first.":
+        "Dieses Backup stammt aus einer neueren Version. Aktualisiere zuerst die Software.",
     # editor
     "Profile": "Profil",
     "Reset to default": "Auf Standard zurücksetzen",

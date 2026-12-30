@@ -81,6 +81,22 @@ Klick auf das Symbol im Tray, dann **Einstellungen…**.
 - **Profile:** **Neu…** legt eine Kopie an. Ein Profil gilt, sobald du es auswählst.
 - **Auf Standard zurücksetzen** gibt es nur beim Profil Default. Der alte Stand bleibt als `config.toml.bak`.
 
+### Backup und Weitergeben
+
+Unter **Einstellungen**, Zeile **Backup**:
+
+- **Sichern…** legt alles in eine Datei: Profile, Bilder, Töne, eigene Themes und das Mikrofon. Heb sie am besten auch
+  außerhalb des PCs auf.
+- **Wiederherstellen…** holt alles zurück, auch auf einem anderen PC.
+- **Automatisches Backup:** Die Software macht selbst eins und ersetzt es, sobald sich etwas geändert hat. Es gibt immer nur
+  das eine, du findest es unter **Wiederherstellen…**. Nach dem Wiederherstellen steckt darin dein Stand davor.
+- **Profil teilen…** ist zum Weitergeben und enthält nur das angezeigte Profil. Befehle, Webseiten und Dateien auf Tasten,
+  Discord-Kanäle und -Mitglieder bleiben weg. Beim Empfänger kommt es als neues Profil dazu.
+
+Die Anmeldung bei OBS und Discord ist nie in der Datei, auf einem neuen PC verbindest du beides neu. Lautstärken gehören
+auch nicht dazu. Startet eine Datei etwas auf deinem PC, zeigt die Software es dir vorher. Bei fremden Dateien im
+Zweifel **Nein** wählen.
+
 Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder im Tray-Menü einschaltest.
 
 ## Aktionen für Tasten
