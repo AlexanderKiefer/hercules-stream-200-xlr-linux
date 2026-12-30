@@ -94,8 +94,9 @@ The software starts at login only if you switch that on under **Settings** or in
 | Website, File, Program, Command | open or start |
 | Shortcut | presses keys like a keyboard (needs access to `/dev/uinput`, SteamOS has it) |
 | Page, Profile | change |
+| OBS | switch the scene, start and stop recording or stream, see [OBS](#obs-on-the-buttons) |
 
-Drag in the picture to swap two knobs or two buttons, also onto another page; with **Ctrl** it is copied. Sources
+**Knobs / Buttons** at the top shows the fields for one or the other. Drag in the picture to swap two knobs or two buttons, also onto another page; with **Ctrl** it is copied. Sources
 and actions can be dragged from the right onto the picture.
 
 Own icons: best a square PNG with a transparent background, shown with 32 x 32 pixels.
@@ -114,6 +115,10 @@ headphone symbol marks the mix you hear; that one, the lights and the knobs of t
 Pressing Creator/Audience there switches the window too.
 
 There is no level for Optical. A second click on the padlock brings the settings back.
+
+**Keep the page:** with the pin at the bottom left the device stays on its page when you choose another one in the window.
+Knobs and buttons in the window then belong to the page shown there. The page on the device is outlined at the top. A
+second click releases it.
 
 **Compact:** the symbol beside the padlock changes the view: large, lying bar, upright bar. In the bar the ring of a knob is
 its volume, the two halves inside are the levels (left Creator, right Audience). Names appear when you point at something.
@@ -160,6 +165,26 @@ audience mix.
 2. Switch desktop audio and the microphone off in OBS. Both are in the mix already, else you hear everything twice.
 
 Do not use it as microphone in Discord, or the others hear themselves.
+
+## OBS on the buttons
+
+Tested with OBS 33.0.3 (64-bit) on Windows.
+
+1. In OBS open **Tools → WebSocket Server Settings**, enable the server and look up the password under
+   **Show Connect Info**.
+2. In the software open **Plugins**, choose where OBS runs, enter the password (and the address of the other computer)
+   and press **Connect**.
+3. Under **Device** choose **Buttons**, then **Actions from: OBS**, and drag **Scene**, **Recording** or **Stream** onto a
+   button.
+
+The buttons follow OBS, also when you change something there: a scene button is lit while its scene is on, recording and
+stream blink while they run. On the display the active scene is green, a running recording or stream is red. Without a
+connection they are grey and the buttons are dark. **The stream starts and stops only when you
+hold the button for a second.** If you let go too early, the streamer mode says so. If you rename a scene in OBS, choose it again.
+
+Address and password are in `~/.config/hercules-stream/obs.json`, readable only by you and not part of a profile. The
+password is stored as it is, so use one you use nowhere else, like the one OBS makes. The connection is not encrypted:
+use it only at home.
 
 ## If something does not work
 

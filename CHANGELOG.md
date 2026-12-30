@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
+## [Unreleased]
+
+### Added
+- **OBS on the buttons:** switch scenes, start and stop recording and stream. OBS can run on this or another computer at
+  home, set it up under **Plugins**. The buttons follow OBS: a scene button is lit while its scene is on, recording and
+  stream blink while they run. On the display the active scene is green and what runs is red. The stream needs the button
+  held for a second.
+- **Keep the page:** a pin in the large streamer mode. The device stays on its page while you use another one in the window.
+
+### Changed
+- **Knobs / Buttons** beside the device picture: their fields can be dragged without a click on the device first. With a
+  plugin the buttons have a choice of whose actions are shown.
+
+### Fixed
+- Plugins and Settings mark their own button at the top, not the one beside it.
+
 ## [1.6.0] - 2026-12-30
 
 ### Added

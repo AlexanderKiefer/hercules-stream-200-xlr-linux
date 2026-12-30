@@ -22,6 +22,8 @@ ACTIONS = [("mute", "Mute", "volume-mute"), ("hold", "Hold", "hold"), ("solo", "
            ("cmd", "Command", "terminal"), ("none", "Nothing", "none")]
 MEDIA = [("playpause", "Play / Pause", "play-pause"), ("next", "Next track", "next"),
          ("prev", "Previous track", "previous"), ("stop", "Stop", "stop")]
+OBS = [("obs:scene", "Scene", "monitor"), ("obs:record", "Recording", "record"), ("obs:stream", "Stream", "stream")]
+SCHEMES = [a[0] for a in ACTIONS] + ["obs"]
 PAGES = [("next", "Next page", "arrow-right"), ("prev", "Previous page", "arrow-left")]
 PC = [("default", "Standard output"), ("mic", "Standard microphone"), ("browser", "Browser"),
       ("game", "Games (programs)")]
@@ -36,12 +38,14 @@ SUPPLIED = {"Discord", "Mute Discord", "Master", "Browser", "Video", "Spotify"}
 def split(action):
     """'scheme:argument' -> both, ("none", "") if there is no action."""
     scheme, _, arg = (action or "").strip().partition(":")
-    return (scheme, arg.strip()) if scheme in dict((a[0], 1) for a in ACTIONS) and arg.strip() else ("none", "")
+    return (scheme, arg.strip()) if scheme in SCHEMES and arg.strip() else ("none", "")
 
 
 def tile(action):
-    """The field an action belongs to: a file is opened like a website."""
+    """The field an action belongs to: a file is opened like a website, OBS has one for each action."""
     scheme, arg = split(action)
+    if scheme == "obs":
+        return "obs:" + arg.partition(":")[0]
     return "file" if scheme == "open" and arg[:1] in "/~" else scheme
 
 
@@ -97,6 +101,9 @@ def suggest_action(action, apps=None, pages=(), tr=T):
         return os.path.splitext(os.path.basename(arg))[0][:16], "bell"
     if scheme == "profile":
         return arg[:16], "profile"
+    if scheme == "obs":
+        row = _name(tile(action), OBS) or OBS[0]
+        return arg.partition(":")[2][:16] or tr(row[1]), row[2]
     return tr("Command"), "terminal"
 
 

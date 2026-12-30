@@ -24,6 +24,7 @@ SIDE = {"mute": (516, 66, 648, 126), "link": (516, 132, 579, 192), "page": (585,
 DIAL, DIAL_R = (582, 419.5), 62.5                          # as high as the knobs and buttons together
 
 FORM = (74, 520)                                           # beside it when locked: another view
+PIN = (108, 520)                                           # beside that: the device keeps its page
 LOCK = (40, 520)                                           # the padlock at the bottom left
 BAR_TOP, BAR_H = 78, 120                                   # level bars on the display
 RED = "#ff5252"
@@ -167,6 +168,20 @@ def shapes(p, x, y, ink):
     p.line([(x + 2, y - 9), (x + 8, y - 9), (x + 8, y - 2)], ink, 2)
 
 
+def pushpin(p, x, y, ink, on):
+    """Upright and filled = in, else tilted."""
+    if on:
+        p.box((x - 6, y - 11, x + 6, y - 7), 1.5, ink)
+        p.box((x - 3.5, y - 8, x + 3.5, y + 1), 1, ink)
+        p.box((x - 8, y, x + 8, y + 4), 2, ink)
+        p.line([(x, y + 3), (x, y + 11)], ink, 2)
+    else:
+        p.line([(x + 1, y - 10), (x + 10, y - 1)], ink, 3)
+        p.line([(x + 5, y - 5), (x, y)], ink, 6)
+        p.line([(x - 6, y - 4), (x + 4, y + 6)], ink, 3)
+        p.line([(x - 1, y + 1), (x - 9, y + 9)], ink, 2)
+
+
 def colour_of(spec):
     """First colour of a name, #rrggbb or a gradient, as #rrggbb."""
     try:
@@ -240,6 +255,7 @@ class DeviceView(tk.Canvas):
         self.first, self.seen, self.shown = 0, None, None  # first page in the bar, (pages, page) it was made for
         self.locked = None                                 # locked: operate("button", "act1", "press") and so on
         self.toggle = self.form = lambda: None             # a click on the padlock, on the symbol beside it
+        self.pin, self.pinned, self.home = lambda: None, False, None       # home = the page on the device, if another is shown
         self.text = self.over = None                       # shown at the bottom instead of the name
         self.pressed = self.turning = self.wheel = None
         self.now, self.last = [None] * 4, None             # volumes per knob: [creator, audience] or [program]
@@ -274,6 +290,8 @@ class DeviceView(tk.Canvas):
             text = T("Back to the settings") if self.locked else T("Streamer mode: use the device from here")
         elif self.over == ("form", 0):
             text = T("Other view: large, lying, upright")
+        elif self.over == ("pin", 0):
+            text = T("Change pages on the device again") if self.pinned else T("Keep the page on the device")
         elif self.locked and self.over == ("side", "creator"):
             text = T("Headphone symbol: the mix you hear")
         self.itemconfigure("line", text=text or "STREAM 200 XLR", fill=self.th.accent if text else "#8a8a96")
@@ -429,7 +447,8 @@ class DeviceView(tk.Canvas):
                     box(x + 10, y, x + 13, y + 1, "#ffffff")
         self.tag_raise("value")
         for c in range(4):
-            self.itemconfigure("number%d" % c, fill=RED if s["red"] >> c & 1 else "#d8d8e0")
+            self.itemconfigure("number%d" % c, fill=RED if s["red"] >> c & 1 else
+                                "#5c5c66" if (s.get("dark") or 0) >> c & 1 else "#d8d8e0")
         if s["all"]:
             self._mark(SIDE["mute"], RED)
         for k in (0, 1):
@@ -454,6 +473,8 @@ class DeviceView(tk.Canvas):
             return "lock", 0
         if self.locked and (x - FORM[0]) ** 2 + (y - FORM[1]) ** 2 <= 256:
             return "form", 0
+        if self.locked and (x - PIN[0]) ** 2 + (y - PIN[1]) ** 2 <= 256:
+            return "pin", 0
         if 10 <= y <= 42:
             return next((("chip", n) for x0, x1, n in self.chips if x0 <= x <= x1), None)
         return place_at(x, y)
@@ -512,6 +533,9 @@ class DeviceView(tk.Canvas):
             self.toggle()
         elif hit and hit[0] == "form":
             self.form()
+        elif hit and hit[0] == "pin":
+            self.pin()
+            self._line()
         elif self.locked:
             self._use(e)
         elif hit and hit[0] == "chip":
@@ -611,6 +635,9 @@ class DeviceView(tk.Canvas):
             p = _Pen(th, (32, 32), th.device)
             shapes(p, 16, 16, "#d8d8e0")
             im.paste(p.done(), (FORM[0] - 16, FORM[1] - 16))
+            p = _Pen(th, (32, 32), th.device)
+            pushpin(p, 16, 16, th.accent if self.pinned else "#d8d8e0", self.pinned)
+            im.paste(p.done(), (PIN[0] - 16, PIN[1] - 16))
         # pages: one field each, + for a new one, ⋯ to rename or delete
         font = th.font(10, "bold")
         self.delete("all")
@@ -619,9 +646,9 @@ class DeviceView(tk.Canvas):
         self.chips = []
         p = _Pen(th, (W, 48), th.window)                   # drawn whole, only the middle is used
         for what, _, w in bar:
-            on = what == current
+            on, home = what == current, self.locked and what == self.home
             p.box((x, 10, x + w, 42), 9, th.accent if on else mix(th.window, th.text, .08),
-                  th.accent if on else mix(th.window, th.text, .22), 1.5)
+                  th.accent if on or home else mix(th.window, th.text, .22), 3 if home else 1.5)
             self.chips.append((x, x + w, what))
             x += w + 8
         im.paste(p.done().crop((18, 6, W - 18, 48)), (18, 6))
@@ -704,9 +731,7 @@ class Tiles(tk.Canvas):
     def __init__(self, parent, th, items, chosen, pick, drag, cols=5):
         """items = [(value, name, RGBA picture)]; pick(value) on a click. While a field is dragged
         drag(value, x, y, False) gets the place on the screen, with True when it is let go."""
-        rows = -(-len(items) // cols)
-        super().__init__(parent, width=cols * (self.CW + self.GAP) - self.GAP,
-                         height=rows * (self.CH + self.GAP) - self.GAP, background=th.panel,
+        super().__init__(parent, width=cols * (self.CW + self.GAP) - self.GAP, height=self.CH, background=th.panel,
                          highlightthickness=0, cursor="hand2")
         self.th, self.items, self.chosen, self.pick, self.cols, self.over = th, items, chosen, pick, cols, None
         self.drag, self.held, self.ghost = drag, None, None
@@ -715,6 +740,12 @@ class Tiles(tk.Canvas):
         self.bind("<ButtonRelease-1>", self._let_go)
         self.bind("<Motion>", lambda e: self._hover(self._at(e)))
         self.bind("<Leave>", lambda e: self._hover(None))
+        self.fill(items)
+
+    def fill(self, items):
+        """Show these fields. The chosen one stays chosen, even when it is not among them."""
+        self.items, self.over = items, None
+        self.config(height=-(-len(items) // self.cols) * (self.CH + self.GAP) - self.GAP)
         self.draw()
 
     def _box(self, i):

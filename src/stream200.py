@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from i18n import T
 from paths import config_path, ROOT
 import actions
+import obs
 import audio                     # PipeWire backend: volume, mute, stream matching
 from sm200 import next_seq       # shared rolling seq — defined once, in the wire-frame builder
 
@@ -544,6 +545,9 @@ class _Daemon:
         self.pages = []
         self.configure(cfg)
         self.held = {}                      # button -> what it mutes while it is pressed
+        self.waiting = {}                   # button -> when it was pressed long enough to start the stream
+        self.too_short = 0                  # until then a window says that the button has to be held
+        self.obs = None                     # obs.Client of this session
         self.mutes = None                   # mutes.Mutes of this session
         self.use_profile = None             # switches to a profile by name, see _Live.switch
         self.levels = None                  # (creator, audience) percent, from the telemetry
@@ -556,8 +560,27 @@ class _Daemon:
         return {"vol": [[self.levels[0][t], self.levels[1][t]] if t < TRACK_HOST else None if v is None else [v]
                         for t, v in zip(tracks, marks)],
                 "muted": [3 if m else self.mutes.lane(t) if t < TRACK_HOST else 0 for m, t in zip(muted, tracks)],
-                "red": sum(1 << i for i, (m, b) in enumerate(zip(buttons, self._page_buttons(page)))
-                           if m or device_red(b, self.mutes.mask))}
+                "looks": self.looks(page), **dict(zip(("red", "dark"), self.lights(buttons, page)))}
+
+    def looks(self, page=None):
+        """How the buttons look on the display, see panel.LOOKS."""
+        return [self.obs.look(b) if self.obs and b.startswith("obs:") else "" for b in self._page_buttons(page)]
+
+    def lights(self, muted, page=None):
+        """(red, dark) as bits: the action buttons that are active, and those of OBS that are not lit."""
+        red = dark = 0
+        for i, (m, b) in enumerate(zip(muted, self._page_buttons(page))):
+            look = self.obs.light(b) if self.obs and b.startswith("obs:") else None
+            red |= (m or look == "red" or device_red(b, self.mutes.mask)) << i
+            dark |= (look == "off") << i
+        return red, dark
+
+    def tick(self):
+        """Buttons that have to be held for a while."""
+        for key, due in list(self.waiting.items()):
+            if time.monotonic() >= due:
+                del self.waiting[key]
+                self.obs.do("stream")
 
     def configure(self, cfg, page=0):
         """Use this configuration from now on. Other threads read page and pages at any time, so
@@ -613,6 +636,9 @@ class _Daemon:
         elif scheme == "profile":
             if self.use_profile:
                 self.use_profile(arg)
+        elif scheme == "obs":
+            if self.obs and arg != "stream":    # that one has to be held, see handle
+                self.obs.do(arg)
         elif scheme in actions.SCHEMES:
             self.worker.q.put(("button", action))
         elif self.verbose:
@@ -645,6 +671,9 @@ class _Daemon:
 
     def release(self, name=None):
         """End of a held button (None = all of them, the session ends): switch back."""
+        if name in self.waiting and self.obs.ok:
+            self.too_short = time.monotonic() + 3
+        self.waiting.pop(name, None) if name else self.waiting.clear()
         for key in [name] if name else list(self.held):
             arg, before = self.held.pop(key, (None, 0))
             bits = 0xFFFF if arg == "all" else device_bits(arg)
@@ -668,6 +697,9 @@ class _Daemon:
             import mic
             if self.mutes:
                 self.mutes.voice(mic.frames(mic.clean(what)))
+        elif kind == "obs":                     # the window has changed obs.json
+            if self.obs:
+                self.obs.reload()
         elif kind == "page" and isinstance(what, int) and self.pages:
             self.page = what % len(self.pages)
         elif kind in ("push", "set") and what in range(N_LANES):
@@ -696,6 +728,9 @@ class _Daemon:
                       else self.cm.actions.get(name) or "")
             if action.startswith("hold:"):
                 self.held[key] = action[5:], self.mutes.mask if self.mutes else 0
+            if action == "obs:stream" and self.obs:
+                self.too_short = 0
+                self.waiting[key] = time.monotonic() + obs.HOLD_S
             if name in LANE_PUSHES:             # dial push -> mute that lane
                 lane = self._lanes(page)[LANE_PUSHES.index(name)]
                 if lane and not is_hw(lane):
@@ -1545,7 +1580,9 @@ def _session(cfg, tr, dbg, panel=None, live=None):
 
     link = livelink.Server(lambda: _WindowMeter(dmn, dbg, lambda: link.pages), dbg.log)
     link.start()
-    red = 0
+    red = dark = 0
+    dmn.obs = obs.Client(dbg.log)
+    dmn.obs.start()
     if panel:
         import panel as _panel
         _meter, levels = _LaneMeter(dmn, dbg), _panel.Levels(dbg.log)
@@ -1584,7 +1621,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                     levels.reset()
                     bars = [None] * N_LANES      # nothing left over from the previous page
                     _meter.neu.set()
-                shown, muted = dmn.page, OPEN_LANES
+                shown, muted, looks = dmn.page, OPEN_LANES, [""] * N_LANES
                 _stumm.neu.set()
             if n_telem and _stumm.mikro is not None:         # needs the device's own mute state
                 dmn.mutes.follow_mic(_stumm.mikro)
@@ -1596,9 +1633,13 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                     seq = panel.mark(tr, shown, muted, now_muted, seq)
                 muted = now_muted
                 used = sum(1 << i for i, b in enumerate(dmn._page_buttons()) if b and b != "none")
-                red = sum(1 << i for i, (m, b) in enumerate(zip(st[2], dmn._page_buttons()))
-                          if m or device_red(b, dmn.mutes.mask))
-                dmn.mutes.light(0xF, used & ~red, red)
+                red, dark = dmn.lights(st[2])
+                dmn.mutes.light(0xF, used & ~red & ~dark, red)
+                now_looks = dmn.looks()
+                if panel and now_looks != looks:
+                    seq = panel.paint(tr, shown, looks, now_looks, seq)
+                looks = now_looks
+            dmn.tick()
             while not link.q.empty():            # clicks in the editor window
                 try:
                     dmn.remote(link.q.get_nowait())
@@ -1611,7 +1652,8 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                 link.state = {
                     "more": {p: dmn.shown(p, *m) for p, m in _stumm.more.items() if p < len(dmn.pages)},
                     "page": dmn.page, "pages": len(dmn.pages), "mix": dmn.mix, "head": dmn.head,
-                    "all": dmn.mutes.mask == _mutes.ALL, "red": red, "muted": list(muted),
+                    "hold": time.monotonic() < dmn.too_short,
+                    "all": dmn.mutes.mask == _mutes.ALL, "red": red, "dark": dark, "looks": looks, "muted": list(muted),
                     "vol": [[dmn.levels[0][t], dmn.levels[1][t]] if t < TRACK_HOST else
                             None if v is None else [v] for t, v in zip(tracks, _stumm.marks)]}
             if n_telem:
@@ -1667,6 +1709,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
     finally:
         dbg.log("STREAM200 daemon stop polls=%d telemetry=%d events=%d", n_poll, n_telem, n_ev)
         link.stop()
+        dmn.obs.stop()
         _halter.stop()
         _zuordner.stop()
         _stumm.stop()
@@ -1858,6 +1901,23 @@ def selftest(_args=None):
                    and device_red("solo:hw:game", 0xEFEF) and not device_red("solo:hw:game", 0xEFEE)
                    and device_red("mute:creator", 0xFF) and not device_red("mute:hw:mic", 0xFFFF))
         print("  actions: hold, solo, mix and levels in the device: %s" % ("OK" if hold_ok else "FAIL"))
+        ho = _Daemon({"pages": [{"buttons": ["obs:scene:A: b", "obs:record", "obs:stream", "mute:creator"]}]}, _W(), False)
+        done, look = [], {"obs:scene:A: b": "off", "obs:record": "red", "obs:stream": "on"}
+        ho.obs = type("O", (), {"do": staticmethod(done.append), "light": staticmethod(look.get), "look": staticmethod(look.get), "ok": True})()
+        ho.mutes = type("M", (), {"mask": 0xFF})()
+        for n in (1, 2, 3):
+            ho.handle(("button", "act%d" % n, "press"))
+        ho.tick()
+        ho.handle(("button", "act3", "release"))         # too short
+        early = dict(ho.waiting) or not ho.too_short
+        ho.handle(("button", "act3", "press"), 0)
+        ho.waiting = {k: t - obs.HOLD_S for k, t in ho.waiting.items()}
+        ho.tick(), ho.tick()
+        ho.handle(("button", "act3", "release"), 0)      # long enough: no notice
+        early = early or ho.too_short
+        obs_ok = done == ["scene:A: b", "record", "stream"] and not early and ho.lights((False,) * 4) == (0b1010, 0b0001)
+        print("  actions: OBS, stream only when held, lights: %s" % ("OK" if obs_ok else "FAIL"))
+        ok = ok and obs_ok
         ok = ok and hold_ok
         if routed_ok and tracks_ok and mutes_ok:
             print("  hw tracks: page -> track numbers, mute targets, stream routing (once): OK")

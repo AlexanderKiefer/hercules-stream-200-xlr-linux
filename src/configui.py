@@ -48,6 +48,8 @@ import panel                                                # noqa: E402
 import themes                                               # noqa: E402
 import compact                                              # noqa: E402
 import deviceview                                          # noqa: E402
+import obs                                                 # noqa: E402
+import obswin                                              # noqa: E402
 from deviceview import DeviceView, Dropdown, Help, Picker, Tiles                   # noqa: E402
 import profiles                                             # noqa: E402
 from firstrun import TEMPLATE                               # noqa: E402
@@ -64,7 +66,7 @@ COLOR_NAMES = ["red", "orange", "amber", "yellow", "lime", "green", "teal", "cya
                "blue", "purple", "violet", "magenta", "pink", "discord", "white", "grey"]
 SPECIAL_MATCHES = ["hw:mic", "hw:system", "hw:chat", "hw:game", "hw:music", "hw:aux", "hw:linein", "hw:optical",
                    "default", "master", "mic", "browser", "game"]
-ACTION_SCHEMES = [a[0] for a in choices.ACTIONS]
+ACTION_SCHEMES = choices.SCHEMES
 
 # The 200 XLR's MAIN area (4 dials + 4 action buttons) is configured per page in the page tabs,
 # like the panel shows them. Only the RIGHT-SIDE additions are configured here: 5 buttons + the
@@ -436,6 +438,7 @@ class ConfigUI:
         self.canvas.toggle = self.toggle_lock
         self.view = self.canvas                  # in the streamer mode perhaps a compact.CompactView
         self.streamer = load_streamer()
+        self.canvas.pin, self.canvas.pinned = self.toggle_pin, self.streamer["pin"]
         self.right, self.footer = right, ttk.Frame(left)
         self.footer.pack(fill="x")
         self._build_footer(self.footer)
@@ -529,6 +532,17 @@ class ConfigUI:
         if text:
             self.hint._enter()
 
+    def _say_hold(self, on):
+        """The stream button was let go too early."""
+        text = T("Hold the button for a second")
+        if self.view is self.canvas:
+            if on != (self.view.text == text):
+                self.view.say(text if on else None)
+        elif on != (self.hint.text == text):
+            self._hint(text if on else "")
+            self.view.over = None                # the name comes back with the next movement
+            self.hint._show()
+
     def next_form(self):
         """Large, lying, upright, large ..."""
         self.streamer["form"] = FORMS[(FORMS.index(self.streamer["form"]) + 1) % len(FORMS)]
@@ -552,9 +566,40 @@ class ConfigUI:
         """A click on the locked picture."""
         if not self.link.connected:
             return
-        if what[0] == "page":
+        if self._pinned():
+            kind, name = what[:2]
+            if kind == "page":
+                return self._look_at(name)
+            if kind in ("push", "set") or kind == "button":
+                here = self._page_dict(self.last_page)["buttons"]
+                act = kind == "button" and name[:3] == "act"
+                action = here[int(name[3:]) - 1] if act else next(
+                    (b["action"].get() for b in self.s200_vars["buttons"] if b["name"] == name), "") if kind == "button" else ""
+                scheme, _, arg = action.strip().partition(":")
+                if scheme == "page":
+                    n = {"next": self.last_page + 1, "prev": self.last_page - 1}.get(arg, int(arg) if arg.isdigit() else None)
+                    return self._look_at(n % len(self.page_vars)) if n is not None and what[2] == "press" else None
+                if act or kind != "button":
+                    what = (*what, self.last_page)
+        elif what[0] == "page":
             self._asked = time.monotonic()
         self.link.send(*what)
+
+    def _pinned(self):
+        """The device keeps its page, the large picture has its own."""
+        return self.streamer["pin"] and self.view is self.canvas
+
+    def _look_at(self, page):
+        self.last_page = page
+        self.nb.select(page)
+        self._show_live()
+
+    def toggle_pin(self):
+        self.streamer["pin"] = self.canvas.pinned = not self.streamer["pin"]
+        self._live_key = None
+        self._keep_streamer()
+        state = self._live_state                 # without the pin the picture goes back to the page of the device
+        self._look_at(state["page"] if state and state["page"] < len(self.page_vars) else self.last_page)
 
     def _follow_device(self):
         """Bars, volumes, mutes and page, as the software reports them."""
@@ -573,18 +618,24 @@ class ConfigUI:
             return
         if self.view.text == T("Hercules not connected"):
             self.view.say(None)
-        want = [] if self.view is self.canvas else [p for p in self.streamer["pages"] if p < len(self.page_vars)]
+        self._say_hold(bool(state.get("hold")))
+        first = self._told is None
+        if state["pages"] == len(self.page_vars) and state["page"] != self.last_page and (first or not self._pinned()):
+            self.last_page = state["page"]
+            self.nb.select(self.last_page)       # draws it
+        want = [self.last_page] if self._pinned() else [] if self.view is self.canvas else [p for p in self.streamer["pages"] if p < len(self.page_vars)]
         if self._told != (self.link.sock, want):     # once per connection and change
             self._told = self.link.sock, want
             self.link.send("show", want)
-        if state["pages"] == len(self.page_vars) and state["page"] != self.last_page:
-            self.last_page = state["page"]
-            self.nb.select(self.last_page)       # draws it
         self._show_live()
 
     def _show_live(self):
         """The picture is drawn again only when more than the bars has changed."""
         i, state = min(self.last_page, len(self.page_vars) - 1), self._live_state
+        home = state["page"] if state and self._pinned() else None
+        if home not in (None, i):                # a page that is not on the device
+            state = {**state, "bars": [None] * 4, "vol": [None] * 4, "muted": [0] * 4, "red": 0, "dark": 0,
+                     "looks": None, **((state.get("more") or {}).get(str(i)) or {})}
         if self.view is not self.canvas:
             pages = [(n, self._page_dict(n)) for n in self._compact_pages()]
             if str(pages) != self._live_key:
@@ -595,12 +646,14 @@ class ConfigUI:
             return
         grey = tuple(m == 3 for m in state["muted"]) if state else (False,) * 4
         page, ui = self._page_dict(i), self._ui_dict()
-        key = (i, grey, str(page), str(ui))
+        looks = tuple(state and state.get("looks") or ("",) * 4)
+        key = (i, grey, looks, home, str(page), str(ui))
         if key != self._live_key:
             self._live_key = key
             self.canvas.track = "#%02x%02x%02x" % rgb_of(ui.get("vu_bg_color", "#20a820"))
             self.canvas.cap = "#%02x%02x%02x" % rgb_of(ui.get("vu_cap_color", "#ffffff"))
-            self.canvas.show(self.render_preview(page, ui, 1, grey),
+            self.canvas.home = home
+            self.canvas.show(self.render_preview(page, ui, 1, grey, looks),
                              [v["name"].get() or "Page" for v in self.page_vars], i, None)
         self.canvas.live(state, [not m.startswith("hw:") if m else None for m in (x.strip() for x in page["lanes"])])
 
@@ -614,20 +667,24 @@ class ConfigUI:
         self._build_plugin_tab()
 
     def _build_plugin_tab(self):
-        """Nothing to switch on yet, only what is planned."""
+        """Connections to other programs."""
         f = ttk.Frame(self.nb, padding=8)
         self.nb.add(f, text=T("Plugins"))
-        self._heading(f, T("Plugins"), T("Connections to other programs, for example to switch scenes in OBS with a "
-                                         "button. They are not part of this version yet.")).pack(anchor="w", pady=(0, 12))
+        self._heading(f, T("Plugins"), T("Connections to other programs. Then choose OBS as the action of a button.")).pack(
+            anchor="w", pady=(0, 12))
         for icon, name, what in (("record", "OBS", "Scenes, recording and stream"),
                                  ("voice", "Discord", "Mute and deafen")):
             row = ttk.Frame(f)
-            row.pack(anchor="w", pady=(0, 14))
+            row.pack(anchor="w", pady=(0, 10))
             pic = self._icons.setdefault("plugin:" + icon, ImageTk.PhotoImage(
                 self._tile_picture(icon), master=self.root))
             ttk.Label(row, image=pic).pack(side="left", padx=(0, 12))
             ttk.Label(row, text=name, font=self.th.font(11, "bold")).pack(anchor="w")
-            ttk.Label(row, text="%s – %s" % (T(what), T("planned")), foreground=self.th.muted).pack(anchor="w")
+            ttk.Label(row, text=T(what) if name == "OBS" else "%s – %s" % (T(what), T("planned")),
+                      foreground=self.th.muted).pack(anchor="w")
+            if name == "OBS":
+                self.obs = obswin.Settings(f, self.th, self._row, self._new_plugins)
+                self.obs.pack(anchor="w", pady=(0, 24))
 
     def _tile_picture(self, icon):
         im = self.rend.icon_rgba(icon).resize((28, 28), Image.LANCZOS)
@@ -680,6 +737,23 @@ class ConfigUI:
         self.nb.select(len(self.page_vars) + 1 if place[0] == "side" else
                        min(self.last_page, len(self.page_vars) - 1))
         self.schedule()
+
+    def _switch(self, f, kind):
+        """Knobs or buttons: their fields can be reached, and dragged, without a click on the device."""
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=(0, 8))
+        for k, name in (("knob", "Knobs"), ("button", "Buttons")):
+            ttk.Button(row, text=T(name), width=14, style="On.TButton" if k == kind else "TButton", command=lambda k=k: (
+                k != self.place[0] and self.choose_place((k, self.place[1] if self.place[0] != "side" else 0)))).pack(
+                    side="left", padx=(0, 6))
+
+    def _new_plugins(self):
+        """A plugin was switched on or off: the fields of the buttons are built again."""
+        for v in (self.s200_vars, *self.page_vars):
+            for w in v["places"].values():
+                w.destroy()
+            v["places"].clear()
+        self._show_place()
 
     def drop_tile(self, kind, value, x, y, done):
         """A source or an action is dragged over the picture; done = let go there."""
@@ -804,6 +878,8 @@ class ConfigUI:
             w.pack_forget()
         if self.place not in v["places"]:
             v["places"][self.place] = self._build_place(v["frame"], v, *self.place)
+        elif hasattr(getattr(v["places"][self.place], "tiles", None), "again"):
+            v["places"][self.place].tiles.again()
         v["places"][self.place].pack(fill="both", expand=True)
 
     def _heading(self, parent, text, info=None, size=14):
@@ -830,6 +906,7 @@ class ConfigUI:
         if kind == "side":
             self._build_side(f, v, n)
             return f
+        self._switch(f, kind)
         knob = kind == "knob"
         label, icon = v["labels" if knob else "button_labels"][n], v["icons" if knob else "button_icons"][n]
 
@@ -839,13 +916,13 @@ class ConfigUI:
                 label.set(suggest(*new)[0])
             if icon.get().strip() in ("", suggest(*old)[1]):
                 icon.set(suggest(*new)[1])
-        self._heading(f, T("Knob %d" if knob else "Button %d") % (n + 1), T(SOURCE_TIP if knob else ACTION_TIP) + "\n\n" + T(DRAG_TIP)).pack(
-            anchor="w", pady=(0, 12))
         tiles = (self._source_tiles(f, v["lanes"][n], follow) if knob else
                  self._action_tiles(f, v["buttons"][n], follow))
         f.tiles = tiles
+        self._heading(f, T("Knob %d" if knob else "Button %d") % (n + 1), T(SOURCE_TIP if knob else ACTION_TIP) + "\n\n" + T(DRAG_TIP),
+                      12).pack(anchor="w", before=tiles.box, pady=(9, 0))
         looks = ttk.Frame(f)
-        looks.pack(anchor="w", before=tiles.box, pady=(12, 0))
+        looks.pack(anchor="w", before=tiles.box, pady=(6, 0))
         self._row(looks, "Label", lambda p: self._entry(p, label, 17)).pack(side="left", padx=(0, 14), anchor="n")
         self._row(looks, "Icon", lambda p: self._icon_drop(p, icon), ICON_TIP).pack(side="left", padx=(0, 14), anchor="n")
         if knob:
@@ -856,6 +933,7 @@ class ConfigUI:
         """A button on the right or the headphone dial."""
         if name == "headset":
             rv = v["dials"][0]
+            self._switch(f, None)
             self._heading(f, T("Headphone dial"), T(SOURCE_TIP)).pack(anchor="w", pady=(0, 12))
             self._row(f, "Sound source", lambda p: self._choice(p, rv["lane"].get(), rv["lane"].set, self._pc_sources(
                 [("", T("Empty"))]), free=True)).pack(anchor="w", pady=(0, 18))
@@ -863,9 +941,10 @@ class ConfigUI:
             ttk.Checkbutton(f, text=T("Invert"), variable=rv["invert"], command=self.schedule).pack(anchor="w")
             return
         rv = next(b for b in v["buttons"] if b["name"] == name)
-        self._heading(f, T(dict(S200_BUTTONS)[name]), T(ACTION_TIP) + "\n\n" + T(SIDE_TIP)).pack(
-            anchor="w", pady=(0, 12))
+        self._switch(f, "button")
         f.tiles = self._action_tiles(f, rv["action"])
+        self._heading(f, T(dict(S200_BUTTONS)[name]), T(ACTION_TIP) + "\n\n" + T(SIDE_TIP), 12).pack(
+            anchor="w", before=f.tiles.box, pady=(9, 0))
 
     # ---- what a knob or button does
 
@@ -938,7 +1017,10 @@ class ConfigUI:
             return choices.suggest_action(action, self._apps if action.startswith("app:") else None, pages, tr)
 
         def put(arg):
-            old, new = var.get(), compose_action("open" if tiles.chosen == "file" else tiles.chosen, arg)
+            scheme = "open" if tiles.chosen == "file" else tiles.chosen
+            if scheme.startswith("obs:"):                  # a scene without a name is no action yet
+                scheme, arg = "obs", (arg and "scene:" + arg) if scheme == "obs:scene" else scheme[4:]
+            old, new = var.get(), compose_action(scheme, arg)
             var.set(new)
             if follow:
                 follow(suggest, (old,), (new,))
@@ -1063,6 +1145,10 @@ class ConfigUI:
                 "app": ("Which program?", lambda p: self._choice(p, arg, put, list(self._apps.items()))),
                 "page": ("Which page?", lambda p: self._choice(p, arg, put, pages)),
                 "profile": ("Which profile?", lambda p: self._choice(p, arg, put, [(n, n) for n in profiles.names()])),
+                "obs:scene": ("Which scene?", lambda p: obswin.scene_field(p, self, arg.partition(":")[2], put)),
+                "obs:record": ("Start / stop recording", lambda p: obswin.note(p, self)),
+                "obs:stream": ("Start / stop stream", lambda p: obswin.note(
+                    p, self, T("Hold the button for a second, so nobody goes live by accident."))),
                 "cmd": ("Which command?", lambda p: text(p, arg))}
             if scheme in fields:
                 title, build, *info = fields[scheme]
@@ -1074,9 +1160,37 @@ class ConfigUI:
             if scheme != choices.tile(var.get()):
                 put(choices.START.get(scheme, ""))
             detail()
-        tiles = Tiles(f, self.th, self._tile_items(choices.ACTIONS), choices.tile(var.get()), pick,
+        groups = {"Default": choices.ACTIONS}
+        if obs.load()["on"] or choices.tile(var.get())[:4] == "obs:":
+            groups["OBS"] = choices.OBS
+
+        def show(name):
+            self.group = name
+            tiles.fill(self._tile_items(groups[name]))
+
+        def home():                              # an empty button keeps the choice, to go on with it
+            now = choices.tile(var.get())
+            now = getattr(self, "group", "Default") if now == "none" else "OBS" if now[:4] == "obs:" else "Default"
+            return now if now in groups else "Default"
+
+        def again():
+            """The button is chosen again: show the fields its action belongs to."""
+            if len(groups) > 1 and f.group.get() != home():
+                f.group.set(home())
+                show(home())
+        now = home()
+        if len(groups) > 1:
+            row = ttk.Frame(f)
+            row.pack(anchor="w", pady=(0, 7))
+            ttk.Label(row, text=T("Actions from"), foreground=self.th.muted).pack(side="left", padx=(0, 10))
+            f.group = ttk.Combobox(row, values=list(groups), state="readonly", width=18)
+            f.group.set(now)
+            f.group.bind("<<ComboboxSelected>>", lambda e: show(f.group.get()))
+            f.group.pack(side="left")
+        tiles = Tiles(f, self.th, self._tile_items(groups[now]), choices.tile(var.get()), pick,
                       lambda *a: self.drop_tile("button", *a))
         tiles.pack(anchor="w")
+        tiles.again = again
         box = tiles.box = self._detail(f, 166)
         var.trace_add("write", self.schedule)
         detail()
@@ -1447,7 +1561,7 @@ class ConfigUI:
         h = os.path.expanduser("~")
         return p.replace(h, "~", 1) if p.startswith(h) else p
 
-    def _paste_icon(self, img, name, x, y, grey=False):
+    def _paste_icon(self, img, name, x, y, look=""):
         name = (name or "").strip()
         if name and name not in self._icons:
             try:
@@ -1455,11 +1569,11 @@ class ConfigUI:
             except Exception:
                 return                           # tried again on the next change
         if name:
-            im = panel.dimmed(self._icons[name]) if grey else self._icons[name]
+            im = panel.coloured(self._icons[name], look)
             img.paste(im, (x * DRAW, y * DRAW), im)
 
-    def _paste_label(self, img, text, x, y, grey=False):
-        img.paste((panel.MUTED_GREY,) * 3 if grey else (255, 255, 255), (x * DRAW, y * DRAW), self.rend.label_mask(text or ""))
+    def _paste_label(self, img, text, x, y, look=""):
+        img.paste(panel.ink(look), (x * DRAW, y * DRAW), self.rend.label_mask(text or ""))
 
     @staticmethod
     def _box(d, x0, y0, x1, y1, fill):
@@ -1487,8 +1601,9 @@ class ConfigUI:
         self._box(d, x + 12, y, x + 13, bottom, (255, 255, 255))
         self._box(d, x + 10, y, x + 13, y + 1, (255, 255, 255))
 
-    def render_preview(self, page, ui, scale=1, live=None):
-        """live = per knob whether it is muted: bars at full height, the view covers them (DeviceView.live)."""
+    def render_preview(self, page, ui, scale=1, live=None, looks=("",) * 4):
+        """live = per knob whether it is muted: bars at full height, the view covers them (DeviceView.live).
+        looks = per button, see panel.LOOKS."""
         img = panel.background_image(self.rend, str(ui.get("background") or ""))
         img = img.resize((PANEL_W * DRAW, PANEL_H * DRAW), Image.BICUBIC)
         d = ImageDraw.Draw(img)
@@ -1496,7 +1611,7 @@ class ConfigUI:
 
         for c in range(4):
             left, cx = c * COLW, c * COLW + COLW // 2
-            grey = bool(live and live[c])
+            grey = "gone" if live and live[c] else ""
             self._paste_icon(img, page["icons"][c], cx - 16, 12, grey)
             self._paste_label(img, page["labels"][c] or page["lanes"][c], left + 5, 50, grey)
             lane, spec = page["lanes"][c].strip(), spec_from_text(page["colors"][c])
@@ -1515,8 +1630,8 @@ class ConfigUI:
                                 radius=6 * DRAW, fill=(30, 30, 36) if empty else (44, 44, 54),
                                 outline=(70, 70, 84), width=DRAW)
             if not empty:
-                self._paste_icon(img, page["button_icons"][c], cx - 16, 210)
-                self._paste_label(img, page["button_labels"][c], left + 5, 242)
+                self._paste_icon(img, page["button_icons"][c], cx - 16, 210, looks[c])
+                self._paste_label(img, page["button_labels"][c], left + 5, 242, looks[c])
 
         return img.resize((int(PANEL_W * scale), int(PANEL_H * scale)), Image.LANCZOS)
 
@@ -1657,13 +1772,15 @@ class ConfigUI:
         if i is not None and i < len(self.page_vars):       # a page tab → remember it
             self.last_page = i
         self._mark_nav()
+        if i == len(self.page_vars) + 3:
+            self.obs.check()
         self.schedule()
 
     def _mark_nav(self):
         i = self._raw_tab_index()
         n = len(self.page_vars)
         if i is not None:
-            here = 1 if i == n else 3 if i == n + 2 else 2 if i == n + 3 else 0
+            here = 1 if i == n else 4 if i == n + 2 else 3 if i == n + 3 else 0      # 2 = microphone, a window
             for k, b in enumerate(self.nav):
                 b.configure(style="On.TButton" if k == here else "TButton")
 
@@ -1863,14 +1980,16 @@ def streamer_file():
 
 
 def load_streamer():
-    """{"form": one of FORMS, "pages": numbers of the pages in the compact view}"""
+    """{"form": one of FORMS, "pages": numbers of the pages in the compact view,
+    "pin": the device keeps its page when another one is chosen in the large picture}"""
     try:
         with open(streamer_file(), encoding="utf-8") as f:
             d = json.load(f)
         return {"form": d["form"] if d["form"] in FORMS else "large",
-                "pages": sorted({p for p in d["pages"] if type(p) is int and p >= 0})}
+                "pages": sorted({p for p in d["pages"] if type(p) is int and p >= 0}),
+                "pin": d.get("pin") is True}
     except (OSError, ValueError, KeyError, TypeError):
-        return {"form": "large", "pages": []}
+        return {"form": "large", "pages": [], "pin": False}
 
 
 def front_marker():

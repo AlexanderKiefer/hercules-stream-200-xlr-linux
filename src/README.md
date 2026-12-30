@@ -10,6 +10,8 @@ and runtime: [../docs/RUNTIME.md](../docs/RUNTIME.md).
 | `xlr_source.py` | Microphone source, audience mix as an input and one output per device track. |
 | `mic.py` | Settings of the microphone: templates, frames for the device, `mic.json`. |
 | `micwin.py` | The window for them. |
+| `obs.py` | Connection to OBS (obs-websocket): scenes, recording, stream, `obs.json`. |
+| `obswin.py` | Its settings in the editor. |
 | `audio.py` | `pactl` backend: streams, volume, mute, button actions. |
 | `panel.py` | Draws the display: background, icons, labels, bar colours. |
 | `mutes.py` | Mute switches and button LEDs inside the device. |

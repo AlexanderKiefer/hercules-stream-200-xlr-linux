@@ -27,6 +27,7 @@ CREATOR, AUDIENCE = 1, 2
 N = 4
 BACKGROUND = "#101018"
 MUTED_GREY = 96
+LOOKS = {"run": (255, 70, 70), "live": (70, 220, 110), "gone": None}       # buttons that follow OBS, None = grey
 
 
 class PanelError(Exception):
@@ -112,9 +113,25 @@ def dimmed(im):
     return Image.merge("RGBA", (grey, grey, grey, im.getchannel("A").point(lambda v: v * 6 // 10)))
 
 
-def label_bytes(mask, grey=255):
-    """110x16 coverage mask -> 64-byte palette (one grey, 16 alpha steps) + 4-bit indices."""
-    pal = b"".join(bytes((grey, grey, grey, i * 17)) for i in range(16))
+def coloured(im, look):
+    """An icon in this look."""
+    from PIL import Image, ImageChops
+    if look not in LOOKS:
+        return im
+    if not LOOKS[look]:
+        return dimmed(im)
+    one = ImageChops.multiply(im.convert("L").convert("RGB"), Image.new("RGB", im.size, LOOKS[look]))
+    return Image.merge("RGBA", (*one.split(), im.getchannel("A")))
+
+
+def ink(look):
+    """The colour of a label in this look."""
+    return LOOKS.get(look, (255,) * 3) or (MUTED_GREY,) * 3
+
+
+def label_bytes(mask, colour=(255,) * 3):
+    """110x16 coverage mask -> 64-byte palette (one colour, 16 alpha steps) + 4-bit indices."""
+    pal = b"".join(bytes((*colour[::-1], i * 17)) for i in range(16))
     v = [(x + 8) // 17 for x in mask.tobytes()]
     return pal + bytes(v[i] << 4 | v[i + 1] for i in range(0, len(v), 2))
 
@@ -155,8 +172,8 @@ class Panel:
         self.pages = [self._page(p) for p in cfg.get("pages") or []]
 
     def _page(self, pg):
-        """-> (elements, bars, lanes): [(payload, mix index)], [(frame, muted frame)], and per
-        knob its icon and label as (normal, muted). A muted bar has the colour of its background:
+        """-> (elements, bars, lanes, buttons): [(payload, mix index)], [(frame, muted frame)], per
+        knob its icon and label as (normal, muted), per button of OBS {look: icon and label}. A muted bar has the colour of its background:
         the device keeps metering, because the mute happens on the PC side."""
         r, el, bars, knobs = self.rend, [], [], []
         lanes = _four(pg.get("lanes"))
@@ -169,7 +186,13 @@ class Panel:
                 el.append((label_bytes(r.label_mask(labels[pos])), base + pos))
             icon, mask = r.icon_rgba(rows[0][0][pos]), r.label_mask(rows[0][1][pos])
             knobs.append(tuple([(icon_bytes(i), pos), (label_bytes(mask, g), pos)]
-                               for i, g in ((icon, 255), (dimmed(icon), MUTED_GREY))))
+                               for i, g in ((icon, (255,) * 3), (dimmed(icon), (MUTED_GREY,) * 3))))
+        buttons = {}
+        for pos, action in enumerate(_four(pg.get("buttons"))):
+            if str(action).startswith("obs:"):
+                icon, mask, at = r.icon_rgba(rows[1][0][pos]), r.label_mask(rows[1][1][pos]), rows[1][2] + pos
+                buttons[pos] = {k: [(icon_bytes(coloured(icon, k)), at), (label_bytes(mask, ink(k)), at)]
+                                for k in ("", *LOOKS)}
         track = render.parse_rgb(self.ui.get("vu_bg_color", "#20a820"))
         cap = render.parse_rgb(self.ui.get("vu_cap_color", "#ffffff"))
         for pos, c in enumerate(_four(pg.get("colors"), "blue")):
@@ -178,7 +201,7 @@ class Panel:
             for mix in (CREATOR, AUDIENCE):
                 bars.append((bar_frame(pos, mix, low, high, track, cap),
                              bar_frame(pos, mix, track, track, track, cap)))
-        return el, bars, knobs
+        return el, bars, knobs, buttons
 
     # ---- sending. Every method takes and returns the rolling seq.
 
@@ -225,7 +248,7 @@ class Panel:
         return self._guard("show", lambda t, s: self._show(t, page, s), tr, seq)
 
     def _show(self, tr, page, seq):
-        elements, bars, _knobs = self.pages[page]
+        elements, bars, *_ = self.pages[page]
         seq = self._elements(tr, elements, seq)
         seq = self._bars(tr, [b[0] for b in bars], seq)
         self.log("PANEL page %d sent", page)
@@ -245,12 +268,19 @@ class Panel:
             self._send(tr, frames)
         return seq
 
+    def paint(self, tr, page, old, new, seq):
+        """Buttons of OBS in another look. `old` and `new`: a look for each button."""
+        if page >= len(self.pages):
+            return seq
+        el = [e for pos, looks in self.pages[page][3].items() if old[pos] != new[pos] for e in looks[new[pos]]]
+        return self._guard("paint", lambda t, s: self._elements(t, el, s), tr, seq) if el else seq
+
     def mark(self, tr, page, old, new, seq):
         """Redraw what differs between `old` and `new`. Per knob: 0 = not muted, 1 = creator mix,
         2 = audience mix, 3 = both. Each mix has its own bars; icon and label are dimmed for both."""
         if page >= len(self.pages):
             return seq
-        _all, bars, knobs = self.pages[page]
+        _all, bars, knobs, _buttons = self.pages[page]
         el = [e for i in range(N) if (old[i] == 3) != (new[i] == 3) for e in knobs[i][new[i] == 3]]
         fr = [bars[2 * i + m][new[i] >> m & 1] for i in range(N) for m in (0, 1)
               if (old[i] ^ new[i]) >> m & 1]
@@ -326,6 +356,14 @@ def selftest(cfg):
     p.mark(t, 0, (0, 0, 0, 1), (0, 0, 0, 2), seq)                        # one mix each: bars only
     ok = ok and [(f[5], f[16], f[40], f[44:48] == f[48:52]) for f in t.out[n:]] == [
         (5, 3, CREATOR, False), (5, 3, AUDIENCE, True)]
+    q = Panel({"pages": [{"buttons": ["none", "obs:record"], "button_icons": ["", "record"], "button_labels": ["", "Rec"]}]})
+    n = len(t.out)
+    q.paint(t, 0, ("",) * N, ("", "run", "", ""), seq)
+    q.paint(t, 0, ("",) * N, ("run", "", "", ""), seq)                   # not a button of OBS
+    red, rec = q.pages[0][3][1]["run"], q.rend.icon_rgba("record")
+    ok = ok and q.ok and [(f[5], f[12], f[16]) for f in t.out[n:]] == [(7, 9, 1), (7, 9, 1), (7, 5, 1)]
+    ok = ok and red[1][0][4:8] == bytes((70, 70, 255, 17)) and coloured(rec, "run").getchannel("A").tobytes(
+        ) == rec.getchannel("A").tobytes()
     ok = ok and level_frame(2, 76).hex() == (
         "480000000105000000000000" "20000000" "02000000" + "00" * 20 + "01000000" + "00" * 16
         + "4c0000004c000000" + "00" * 4)

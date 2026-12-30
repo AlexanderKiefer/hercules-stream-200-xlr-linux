@@ -29,4 +29,7 @@ What was verified on hardware (SteamOS). Update it after every device test.
 | Window at the start (sound devices, guide, tick box) | verified 2026-12-26 |
 | Update from a beta to the finished version, update window, editor changes to the new version | verified 2026-12-26 |
 | Update search 3 s after the start | simulated only |
+| OBS: connection, scenes, recording, button lights and colours on the display | on the device, with OBS 33.0.3 (64-bit) on a Windows computer at home |
+| Pin: the device keeps its page | on the device |
+| OBS: a running stream | simulated only |
 | Other distributions | not verified |

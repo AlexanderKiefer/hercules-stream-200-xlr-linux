@@ -8,6 +8,7 @@
   key:<keys>             keyboard shortcut, "ctrl+shift+m" or with the codes the editor recorded:
                          "Ctrl+Y=29+21" (codes of linux/input-event-codes.h, right on every layout)
   cmd:<shell>            any command
+  obs:<what>             scene, recording, stream: see obs.py
 
 run() is called in the audio worker, never in the device loop.
 """

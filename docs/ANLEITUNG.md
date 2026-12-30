@@ -94,6 +94,7 @@ Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder
 | Webseite, Datei, Programm, Befehl | öffnen oder starten |
 | Kürzel | drückt Tasten wie eine Tastatur (braucht Zugriff auf `/dev/uinput`, unter SteamOS vorhanden) |
 | Seite, Profil | wechseln |
+| OBS | Szene wechseln, Aufnahme oder Stream starten und stoppen, siehe [OBS](#obs-auf-den-tasten) |
 
 Ziehen im Gerätebild tauscht zwei Regler oder zwei Tasten, auch auf eine andere Seite; mit **Strg** wird kopiert.
 Quellen und Aktionen lassen sich von rechts auf das Bild ziehen.
@@ -114,6 +115,10 @@ Ein kleines Kopfhörersymbol zeigt den Mix, den du hörst. Der, die LEDs und die
 umschalten. Drückst du dort Creator/Audience, wechselt das Fenster mit.
 
 Für „Optisch“ gibt es keinen Pegel. Ein zweiter Klick auf das Schloss holt die Einstellungen zurück.
+
+**Seite festhalten:** Mit der Stecknadel unten links bleibt das Gerät auf seiner Seite, auch wenn du im Fenster eine andere
+wählst. Regler und Tasten im Fenster gehören dann zur dort gezeigten Seite. Die Seite am Gerät ist oben umrandet. Ein
+zweiter Klick löst sie wieder.
 
 **Kompakt:** Das Symbol neben dem Schloss wechselt die Ansicht: groß, liegende Leiste, stehende Leiste. In der Leiste ist
 der Ring am Regler die Lautstärke, die zwei Halbkreise innen sind die Pegel (links Creator, rechts Audience). Namen
@@ -161,6 +166,26 @@ Audience-Mix einstellst.
 2. Desktop-Audio und Mikrofon in OBS ausschalten. Beide sind schon im Mix, sonst ist alles doppelt.
 
 Nimm den Eingang nicht als Mikrofon in Discord, sonst hören sich die anderen selbst.
+
+## OBS auf den Tasten
+
+Getestet mit OBS 33.0.3 (64 Bit) unter Windows.
+
+1. In OBS **Werkzeuge → WebSocket-Servereinstellungen** öffnen, den Server aktivieren und unter
+   **Verbindungsinformationen anzeigen** das Passwort nachsehen.
+2. In der Software **Plugins** öffnen, wählen, wo OBS läuft, das Passwort (und die Adresse des anderen Rechners)
+   eintragen und **Verbinden** drücken.
+3. Unter **Gerät** **Tasten** wählen, dann **Aktionen von: OBS**, und **Szene**, **Aufnahme** oder **Stream** auf eine Taste
+   ziehen.
+
+Die Tasten folgen OBS, auch wenn du dort etwas umstellst: Eine Szenentaste leuchtet, solange ihre Szene aktiv ist,
+Aufnahme und Stream blinken, solange sie laufen. Auf dem Display ist die aktive Szene grün, eine laufende Aufnahme
+oder ein laufender Stream rot. Ohne Verbindung sind sie grau und die Tasten dunkel. **Der Stream startet und
+stoppt erst, wenn du die Taste eine Sekunde hältst.** Lässt du zu früh los, sagt es der Streamer-Modus. Benennst du eine Szene in OBS um, wähle sie neu aus.
+
+Adresse und Passwort stehen in `~/.config/hercules-stream/obs.json`, nur für dich lesbar und nicht in einem Profil. Das
+Passwort steht dort im Klartext, nimm also eins, das du sonst nirgends verwendest, etwa das von OBS erzeugte. Die
+Verbindung ist nicht verschlüsselt: nur im Heimnetz verwenden.
 
 ## Wenn etwas nicht klappt
 

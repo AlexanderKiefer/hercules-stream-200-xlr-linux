@@ -59,10 +59,10 @@ class CompactView(D.DeviceView):
         self.small_phones = photo(D.phones(th).resize((16, 16), Image.LANCZOS))
         self.picture = lru_cache(maxsize=256)(self._picture)
 
-    def _picture(self, name, grey):
+    def _picture(self, name, look):
         im = self.icon(name)
         im = im.resize((28, 28), Image.LANCZOS)
-        return ImageTk.PhotoImage(panel.dimmed(im) if grey else im, master=self)
+        return ImageTk.PhotoImage(panel.coloured(im, look), master=self)
 
     def wrap(self, send):
         """The numbers of this view -> the number on the page and the page."""
@@ -187,7 +187,7 @@ class CompactView(D.DeviceView):
             c, at = n % 4, self._along(n)
             here = s if number == s["page"] else (s.get("more") or {}).get(str(number)) or {}
             vol, off = (here.get("vol") or [None] * 4)[c], (here.get("muted") or [0] * 4)[c]
-            bars, red = (here.get("bars") or [None] * 4)[c], (here.get("red") or 0) >> c & 1
+            bars, red, dark = (here.get("bars") or [None] * 4)[c], *((here.get(k) or 0) >> c & 1 for k in ("red", "dark"))
             lane = page["lanes"][c].strip()
             self.now[n] = vol
             if lane:
@@ -207,14 +207,15 @@ class CompactView(D.DeviceView):
                                               D.OFF if off == 3 or len(vol or ()) > 1 and off >> k & 1 else colour),
                             anchor="w" if k else "e")
                 if page["icons"][c]:
-                    put(self._xy(at, icon), self.picture(page["icons"][c], off == 3))
+                    put(self._xy(at, icon), self.picture(page["icons"][c], "gone" if off == 3 else ""))
             if page["buttons"][c] not in ("", "none"):
                 x0, y0, x1, y1 = self._box(n)
                 x, y = (x0 + x1) / 2, (y0 + y1) / 2
                 if page["button_icons"][c]:
-                    put((x, y), self.picture(page["button_icons"][c], False))
+                    put((x, y), self.picture(page["button_icons"][c], (here.get("looks") or [""] * 4)[c]))
                 else:
-                    self.create_text(x, y, text=str(c + 1), font=self.th.font(11, "bold"), fill="#d8d8e0", tags="live")
+                    self.create_text(x, y, text=str(c + 1), font=self.th.font(11, "bold"),
+                                     fill="#5c5c66" if dark else "#d8d8e0", tags="live")
                 if red:
                     self._mark((x0, y0, x1, y1), D.RED, 7)
         places = self._places()[0]
