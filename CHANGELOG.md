@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - The tip of a level bar stays at the top for a moment and then falls, as on the device. In the small bar, too.
 
+### Changed
+- A button that mutes is red with its symbol and name while it is on, on the display and in the window.
+
 ### Fixed
 - A bar with a gradient was grey in the window. The small bar shows the gradient now, too.
 - Streamer mode: the ring of the headphone dial is smooth and filled over its whole width.

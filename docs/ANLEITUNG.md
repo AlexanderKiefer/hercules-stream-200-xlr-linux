@@ -39,7 +39,7 @@ spielen ihn ab. So prüfst du, was dein Stream hört. Stell danach wieder auf Cr
 - **Regler drücken:** stumm, nur im gewählten Mix. Das Balkenpaar dieses Mixes verliert seine Farbe.
 - **Taste drücken:** stumm in beiden Mixen. Symbol und Name werden grau.
 - **Regler 1** bestimmt, wie laut du dich selbst hörst. Discord bekommt dein Mikrofon auch bei 0.
-- **Mute XLR** schaltet das Mikrofon für alle ab, auch für Discord.
+- **Mute XLR** schaltet das Mikrofon für alle ab, auch für Discord. Die Taste ist rot, solange es aus ist.
 
 Discord und Spiele landen beim Start automatisch auf ihrer Spur. Alles andere läuft über System.
 

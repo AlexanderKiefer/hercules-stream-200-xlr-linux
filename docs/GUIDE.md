@@ -39,7 +39,7 @@ it. That way you can check what your stream hears. Switch back to Creator afterw
 - **Press a knob:** mute, in the selected mix only. The bars of this mix lose their colour.
 - **Press a button:** mute in both mixes. Icon and name turn grey.
 - **Knob 1** sets how loud you hear yourself. Discord gets your microphone even at 0.
-- **Mute XLR** switches the microphone off for everyone, Discord included.
+- **Mute XLR** switches the microphone off for everyone, Discord included. The button is red while it is on.
 
 Discord and games go to their own track when they start. Everything else runs through System.
 

@@ -32,7 +32,7 @@ LOCK = (40, 520)                                           # the padlock at the 
 BAR_TOP, BAR_H = 78, 120                                   # level bars on the display
 RED = "#ff5252"
 OFF = "#4a4a54"                                            # what is muted
-REST_S = 1.5                                               # so long the tip of a bar stays, as in the Windows software
+REST_S = 0.6                                               # so long the tip of a bar stays
 
 PIXEL_CHAIN = ("......####.", ".....#....#", "....#.....#", "....#..#..#", "......#..#.", "..##.#.##..",
                ".#..#......", "#..#..#....", "#.....#....", "#....#.....", ".####......")
@@ -138,7 +138,7 @@ class Tips:
         t = time.monotonic() if t is None else t
         top, since = self.at.get(key, (0, t))
         fall = max(0, t - since - REST_S)
-        y = top - 8 * fall - 15 * fall * fall              # measured: 6 percent in the first 0.43 s
+        y = top - 30 * fall - 80 * fall * fall
         if level >= y:
             self.at[key] = level, t
             return level

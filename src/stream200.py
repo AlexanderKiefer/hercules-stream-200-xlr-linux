@@ -566,7 +566,8 @@ class _Daemon:
         return {"vol": [[self.levels[0][t], self.levels[1][t]] if t < TRACK_HOST else None if v is None else [v]
                         for t, v in zip(tracks, marks)],
                 "muted": [3 if m else self.mutes.lane(t) if t < TRACK_HOST else 0 for m, t in zip(muted, tracks)],
-                "looks": self.looks(page), **dict(zip(("red", "dark"), self.lights(buttons, page)))}
+                "looks": self.looks(page, self.lights(buttons, page)[0]),
+                **dict(zip(("red", "dark"), self.lights(buttons, page)))}
 
     def _plugin(self, action):
         """The connection an action belongs to, None for those of this software."""
@@ -578,9 +579,11 @@ class _Daemon:
         return [max(0, min(100, int((p.lane(m) or {}).get("pct") or 0))) if m and (p := self._plugin(m)) else v
                 for m, v in zip(self._lanes(page), read)]
 
-    def looks(self, page=None):
-        """How the buttons look on the display, see panel.LOOKS."""
-        return [p.look(b) if (p := self._plugin(b)) else "" for b in self._page_buttons(page)]
+    def looks(self, page=None, red=0):
+        """How the buttons look on the display, see panel.LOOKS. red = the first of lights(): what mutes is red
+        there, too."""
+        return [p.look(b) if (p := self._plugin(b)) else "run" if red >> i & 1 else ""
+                for i, b in enumerate(self._page_buttons(page))]
 
     def lights(self, muted, page=None):
         """(red, dark) as bits: the action buttons that are active, and those of plugins that are not lit."""
@@ -1687,7 +1690,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                 used = sum(1 << i for i, b in enumerate(dmn._page_buttons()) if b and b != "none")
                 red, dark = dmn.lights(st[2])
                 dmn.mutes.light(0xF, used & ~red & ~dark, red)
-                now_looks = dmn.looks()
+                now_looks = dmn.looks(red=red)
                 if panel and now_looks != looks:
                     seq = panel.paint(tr, shown, looks, now_looks, seq)
                 looks = now_looks

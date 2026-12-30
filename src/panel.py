@@ -27,7 +27,7 @@ CREATOR, AUDIENCE = 1, 2
 N = 4
 BACKGROUND = "#101018"
 MUTED_GREY = 96
-LOOKS = {"run": (255, 70, 70), "live": (70, 220, 110), "gone": None}       # buttons that follow OBS, None = grey
+LOOKS = {"run": (255, 70, 70), "live": (70, 220, 110), "gone": None}       # buttons that are on, None = grey
 
 
 class PanelError(Exception):
@@ -173,7 +173,7 @@ class Panel:
 
     def _page(self, pg):
         """-> (elements, bars, lanes, buttons): [(payload, mix index)], [(frame, muted frame)], per
-        knob its icon and label as (normal, muted), per button of OBS {look: icon and label}. A muted bar has the colour of its background:
+        knob its icon and label as (normal, muted), per button that can look different {look: icon and label}. A muted bar has the colour of its background:
         the device keeps metering, because the mute happens on the PC side."""
         r, el, bars, knobs = self.rend, [], [], []
         lanes = _four(pg.get("lanes"))
@@ -189,7 +189,7 @@ class Panel:
                                for i, g in ((icon, (255,) * 3), (dimmed(icon), (MUTED_GREY,) * 3))))
         buttons = {}
         for pos, action in enumerate(_four(pg.get("buttons"))):
-            if str(action).startswith(("obs:", "discord:")):
+            if str(action).startswith(("obs:", "discord:", "mute:", "hold:", "solo:")):
                 icon, mask, at = r.icon_rgba(rows[1][0][pos]), r.label_mask(rows[1][1][pos]), rows[1][2] + pos
                 buttons[pos] = {k: [(icon_bytes(coloured(icon, k)), at), (label_bytes(mask, ink(k)), at)]
                                 for k in ("", *LOOKS)}
@@ -269,7 +269,7 @@ class Panel:
         return seq
 
     def paint(self, tr, page, old, new, seq):
-        """Buttons of OBS in another look. `old` and `new`: a look for each button."""
+        """Buttons in another look. `old` and `new`: a look for each button."""
         if page >= len(self.pages):
             return seq
         el = [e for pos, looks in self.pages[page][3].items() if old[pos] != new[pos] for e in looks[new[pos]]]
