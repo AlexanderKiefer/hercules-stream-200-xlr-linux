@@ -9,14 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
-## [Unreleased]
+## [1.7.0] - 2026-12-30
 
 ### Added
 - **OBS on buttons and knobs:** switch scenes, start and stop recording and stream, show and hide sources, switch filters,
-  play a media source, change profile and scene collection. Knobs set and mute the volume of audio sources in OBS. OBS can run on this or another computer at
-  home, set it up under **Plugins**. The buttons follow OBS: a scene button is lit while its scene is on, recording and
-  stream blink while they run. On the display the active scene is green and what runs is red. The stream needs the button
-  held for a second.
+  play a media source, change profile and scene collection. Knobs set and mute the volume of audio sources in OBS.
+  OBS can run on this or another computer at home, set it up under **Plugins**. The buttons follow OBS: a scene button is
+  lit while its scene is on, recording and stream blink while they run. On the display the active scene is green and
+  what runs is red. The stream needs the button held for a second.
 - **Keep the page:** a pin in the large streamer mode. The device stays on its page while you use another one in the window.
 
 ### Changed
