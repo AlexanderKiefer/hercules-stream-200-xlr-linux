@@ -90,7 +90,7 @@ Unter **Einstellungen**, Zeile **Backup**:
 - **Wiederherstellen…** holt alles zurück, auch auf einem anderen PC.
 - **Automatisches Backup:** Die Software macht selbst eins und ersetzt es, sobald sich etwas geändert hat. Es gibt immer nur
   das eine, du findest es unter **Wiederherstellen…**. Nach dem Wiederherstellen steckt darin dein Stand davor.
-- **Profil teilen…** ist zum Weitergeben und enthält nur das angezeigte Profil. Befehle, Webseiten und Dateien auf Tasten,
+- **Profil teilen…** steht oben im Menü **⋯** neben dem Profil. Es ist zum Weitergeben und enthält nur das angezeigte Profil. Befehle, Webseiten und Dateien auf Tasten,
   Discord-Kanäle und -Mitglieder bleiben weg. Beim Empfänger kommt es als neues Profil dazu.
 
 Die Anmeldung bei OBS und Discord ist nie in der Datei, auf einem neuen PC verbindest du beides neu. Lautstärken gehören

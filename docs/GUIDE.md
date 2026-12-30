@@ -90,7 +90,7 @@ Under **Settings**, row **Backup**:
 - **Restore…** brings it all back, on another PC, too.
 - **Automatic backup:** the software makes one by itself and replaces it when something has changed. There is only ever
   this one, you find it under **Restore…**. After restoring it holds your state before.
-- **Share profile…** is for giving away and holds only the profile you see. Commands, websites and files on buttons and
+- **Share profile…** is at the top in the menu **⋯** beside the profile. It is for giving away and holds only the profile you see. Commands, websites and files on buttons and
   channels and members of Discord are left out. For the other person it is added as a new profile.
 
 The sign-in to OBS and Discord is never in the file, connect both again on a new PC. Volumes are not in it either. If a

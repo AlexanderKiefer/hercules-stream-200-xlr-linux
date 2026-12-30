@@ -431,7 +431,7 @@
 "Share profile…" = "Partager le profil…"
 "Share profile" = "Partager le profil"
 "All files" = "Tous les fichiers"
-"Everything in one file: profiles, pictures, sounds, own themes and the microphone. The sign-in to OBS and Discord is never in it.\n\nThe software also makes one by itself and renews it when something has changed.\n\nShare profile: only the profile you see, to give away." = "Tout dans un fichier : profils, images, sons, thèmes personnels et micro. La connexion à OBS et Discord n'y est jamais.\n\nLe logiciel en fait aussi une de lui-même et la renouvelle quand quelque chose a changé.\n\nPartager le profil : seulement le profil affiché, à donner à d'autres."
+"Everything in one file: profiles, pictures, sounds, own themes and the microphone. The sign-in to OBS and Discord is never in it.\n\nThe software also makes one by itself and renews it when something has changed.\n\nTo give a profile away, use Share profile in the menu beside its name." = "Tout dans un fichier : profils, images, sons, thèmes personnels et micro. La connexion à OBS et Discord n'y est jamais.\n\nLe logiciel en fait aussi une de lui-même et la renouvelle quand quelque chose a changé.\n\nPour donner un profil, utilisez « Partager le profil » dans le menu à côté de son nom."
 "The backup was not made: %s" = "La sauvegarde n'a pas été créée : %s"
 "Saved: %s" = "Enregistré : %s"
 "Profiles: %d, pictures and sounds: %d" = "Profils : %d, images et sons : %d"

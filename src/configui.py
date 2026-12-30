@@ -1444,13 +1444,13 @@ class ConfigUI:
         row = ttk.Frame(f)
         row.pack(anchor="w", pady=(0, 14))
         ttk.Label(row, text=T("Backup:")).pack(side="left", padx=(0, 8))
-        for text, do in ((T("Back up…"), self.back_up), (T("Restore…"), lambda: self.choose_backup(row.winfo_children()[2])),
-                         (T("Share profile…"), self.share)):
-            ttk.Button(row, text=text, command=do).pack(side="left", padx=(0, 6))
+        ttk.Button(row, text=T("Back up…"), command=self.back_up).pack(side="left", padx=(0, 6))
+        back = ttk.Button(row, text=T("Restore…"), command=lambda: self.choose_backup(back))
+        back.pack(side="left", padx=(0, 6))
         tip(Help(row, self.th).at("left"), T("Everything in one file: profiles, pictures, sounds, own themes and the microphone. "
                                              "The sign-in to OBS and Discord is never in it.\n\nThe software also makes one by itself and "
-                                             "renews it when something has changed.\n\nShare profile: only the "
-                                             "profile you see, to give away."))
+                                             "renews it when something has changed.\n\nTo give a profile "
+                                             "away, use Share profile in the menu beside its name."))
 
         def line(text, pady=(0, 4), **kw):
             ttk.Label(f, text=text, wraplength=SIDE_W, justify="left", **kw).pack(anchor="w", pady=pady)
@@ -1914,7 +1914,7 @@ class ConfigUI:
         self.profile_box.bind("<<ComboboxSelected>>", self._profile_chosen)
         more = ttk.Button(bar, text="⋯", width=2, style="Small.TButton", command=lambda: self._menu(
             more.winfo_rootx(), more.winfo_rooty() + more.winfo_height() + 2,
-            [(T("New profile") + "…", self.new_profile),
+            [(T("New profile") + "…", self.new_profile), (T("Share profile…"), self.share),
              (T("Reset to default"), self.reset_profile) if self.profile == profiles.DEFAULT else
              (T("Delete profile"), self.delete_profile)]))
         more.pack(side="left")

@@ -88,8 +88,8 @@ DE = {
         "Profil teilen",
     "All files":
         "Alle Dateien",
-    "Everything in one file: profiles, pictures, sounds, own themes and the microphone. The sign-in to OBS and Discord is never in it.\n\nThe software also makes one by itself and renews it when something has changed.\n\nShare profile: only the profile you see, to give away.":
-        "Alles in einer Datei: Profile, Bilder, Töne, eigene Themes und das Mikrofon. Die Anmeldung bei OBS und Discord ist nie dabei.\n\nDie Software macht auch selbst eins und erneuert es, wenn sich etwas geändert hat.\n\nProfil teilen: nur das angezeigte Profil, zum Weitergeben.",
+    "Everything in one file: profiles, pictures, sounds, own themes and the microphone. The sign-in to OBS and Discord is never in it.\n\nThe software also makes one by itself and renews it when something has changed.\n\nTo give a profile away, use Share profile in the menu beside its name.":
+        "Alles in einer Datei: Profile, Bilder, Töne, eigene Themes und das Mikrofon. Die Anmeldung bei OBS und Discord ist nie dabei.\n\nDie Software macht auch selbst eins und erneuert es, wenn sich etwas geändert hat.\n\nZum Weitergeben eines Profils nimm „Profil teilen“ im Menü neben seinem Namen.",
     "The backup was not made: %s":
         "Das Backup wurde nicht erstellt: %s",
     "Saved: %s":
