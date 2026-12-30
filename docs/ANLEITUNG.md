@@ -140,7 +140,7 @@ zweiter Klick löst sie wieder.
 **Kompakt:** Das Symbol neben dem Schloss wechselt die Ansicht: groß, liegende Leiste, stehende Leiste. In der Leiste ist
 der Ring am Regler die Lautstärke, die zwei Halbkreise innen sind die Pegel (links Creator, rechts Audience). Namen
 erscheinen beim Überfahren. Unter **Einstellungen** wählst du bei **Kompakte Ansicht**, welche Seiten die Leiste zeigt,
-auch mehrere zugleich.
+auch mehrere zugleich. Ein Feld, bei dem Regler und Taste leer sind, wird weggelassen.
 
 ![Kompakte Ansicht mit zwei Seiten](images/compact.png)
 

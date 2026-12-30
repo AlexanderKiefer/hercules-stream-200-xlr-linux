@@ -179,7 +179,8 @@ def group(p, x, y, ink, ground):
     """Audience."""
     _person(p, x - 14, y - 2, .75, ink)
     _person(p, x + 14, y - 2, .75, ink)
-    p.box((x - 11, y + 3, x + 11, y + 23), 0, ground)
+    p.disc(x, y, 9.5, ground)                    # a gap around the one in front, in its shape
+    p.d.pieslice([v * p.k for v in (x - 15, y + 7, x + 15, y + 37)], 180, 360, fill=ground)
     _person(p, x, y, 1.1, ink, ground)
 
 

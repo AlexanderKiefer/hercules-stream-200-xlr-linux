@@ -2,7 +2,7 @@
 Audience and the speaker button. Lying or upright, with one page or several at once.
 
 The clicks work as in the large picture (deviceview.DeviceView). A knob or button here is numbered through all
-pages shown: page in the bar * 4 + number.
+pages shown: page in the bar * 4 + number. A field whose knob and button are both empty is left out.
 """
 from functools import lru_cache
 
@@ -70,6 +70,7 @@ class CompactView(D.DeviceView):
         """icon(name) -> RGBA picture of 32 x 32 or more"""
         super().__init__(parent, th, *[None] * 5)
         self.upright, self.icon, self.pages, self.dims = upright, icon, [], (1, 1)
+        self.fields, self.end = {}, EDGE         # see _lay
         self.hint = None                         # shows a text beside the pointer, see _over
         photo = lambda im: ImageTk.PhotoImage(im, master=self)
         self.ring = lru_cache(maxsize=256)(lambda *a: photo(ring(th, *a)))
@@ -100,7 +101,20 @@ class CompactView(D.DeviceView):
         return (across, along) if self.upright else (along, across)
 
     def _along(self, n):
-        return EDGE + n // 4 * (4 * STEP + BETWEEN) + n % 4 * STEP + STEP // 2
+        return self.fields[n]
+
+    def _lay(self):
+        """{number: middle} of the fields that are used, the lines between the pages, and where they end."""
+        at, fields, lines = EDGE, {}, []
+        for i, (_number, page) in enumerate(self.pages):
+            used = [c for c in range(4) if page["lanes"][c].strip() or page["buttons"][c] not in ("", "none")]
+            for c in used:
+                fields[4 * i + c] = at + STEP // 2
+                at += STEP
+            if used:
+                at += BETWEEN
+                lines.append(at - BETWEEN / 2 - 1)
+        return fields, lines, at
 
     def _box(self, n):
         """The button below knob n."""
@@ -110,7 +124,7 @@ class CompactView(D.DeviceView):
 
     def _places(self):
         """What comes after the knobs: {name: box}, and the size of the bar."""
-        e = EDGE + len(self.pages) * (4 * STEP + BETWEEN)
+        e = self.end
         if self.upright:
             return {"creator": (12, e, 81, e + 48), "audience": (87, e, 156, e + 48), "mute": (12, e + 54, 105, e + 96),
                     "lock": (108, e + 60, 134, e + 90), "form": (134, e + 60, 160, e + 90)}, (168, e + 106)
@@ -122,7 +136,7 @@ class CompactView(D.DeviceView):
             if x0 <= x <= x1 and y0 <= y <= y1:
                 return (name, 0) if name in ("lock", "form") else ("side", "mute" if name == "mute" else "creator")
         knob = (UPRIGHT if self.upright else LYING)[1]
-        for n in range(4 * len(self.pages)):
+        for n in self.fields:
             a, b = self._xy(self._along(n), knob)
             if (x - a) ** 2 + (y - b) ** 2 <= (RING + 3) ** 2:
                 return "knob", n
@@ -161,6 +175,7 @@ class CompactView(D.DeviceView):
     def show(self, pages):
         """pages = [(number, page)], in this order"""
         th, self.pages = self.th, pages
+        self.fields, lines, self.end = self._lay()
         places, self.dims = self._places()
         w, h = self.dims
         self.now = (self.now + [None] * 4 * len(pages))[:4 * len(pages)]
@@ -169,10 +184,9 @@ class CompactView(D.DeviceView):
         p = D._Pen(th, (w, h), th.window)
         edge, face, ink = mix(th.device, "#ffffff", .16), mix(th.device, "#ffffff", .07), "#d8d8e0"
         p.box((2, 2, w - 2, h - 2), 14, th.device, mix(th.window, th.text, .22), 1.5)
-        for s in range(1, len(pages) + 1):       # a line after each page
-            a = EDGE + s * (4 * STEP + BETWEEN) - BETWEEN / 2 - 1
+        for a in lines:                          # a line after each page
             p.line([self._xy(a, 14), self._xy(a, (w if self.upright else h) - 14)], edge, 1.5)
-        for n in range(4 * len(pages)):
+        for n in self.fields:
             used = pages[n // 4][1]["buttons"][n % 4] not in ("", "none")
             p.box(self._box(n), 7, face if used else th.device, edge if used else face, 1.5)
         for name in ("creator", "audience", "mute"):
@@ -202,7 +216,7 @@ class CompactView(D.DeviceView):
             self.heard = self.mix = s["mix"]
         icon, knob, *_ = UPRIGHT if self.upright else LYING
         put = lambda xy, im, **kw: self.create_image(*xy, image=im, tags="live", **kw)
-        for n in range(4 * len(self.pages)):
+        for n in self.fields:
             number, page = self.pages[n // 4]
             c, at = n % 4, self._along(n)
             here = s if number == s["page"] else (s.get("more") or {}).get(str(number)) or {}

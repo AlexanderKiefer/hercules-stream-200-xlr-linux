@@ -139,6 +139,7 @@ second click releases it.
 **Compact:** the symbol beside the padlock changes the view: large, lying bar, upright bar. In the bar the ring of a knob is
 its volume, the two halves inside are the levels (left Creator, right Audience). Names appear when you point at something.
 Under **Settings**, **Compact view** chooses which pages the bar shows, several at once if you like.
+A field whose knob and button are both empty is left out.
 
 ![Compact view with two pages](images/compact.png)
 

@@ -26,29 +26,48 @@ operate it with the mouse.
 
 ## Features
 
-| | |
-|---|---|
-| 🎚️ **Two mixes** | *Creator* is what you hear, *Audience* is what your stream gets. Level and mute for each one, mixed in the device. |
-| 🔀 **Automatic routing** | Discord and games go to their own output when they start. Your default output is never changed. |
-| 🎙️ **Clean inputs** | `Hercules_XLR_Pure` carries only the XLR microphone, `Hercules_Audience` the complete stream mix, for example for OBS. |
-| 🔴 **OBS** | Scenes, recording, stream, sources, filters and media on the buttons, volumes on the knobs. OBS can run on another computer at home. |
-| 💬 **Discord** | Mute yourself, sound off, join and leave channels and talk mode on the buttons, volumes on the knobs. It needs a free application of your own at Discord, the [guide](docs/GUIDE.md) shows how. |
-| 🎛️ **Microphone settings** | Gain, 48 V, noise gate, compressor, limiter and equalizer, with templates. The device does the work. |
-| 📺 **Streamer mode** | Only the device in the window: live levels, turn knobs, press buttons, always in front if you like. |
-| 📏 **Compact view** | The streamer mode as a small bar, lying or upright, with several pages at once. |
-| 💾 **Levels are kept** | The device forgets its levels without power, the software puts them back. |
-| 🖱️ **Editor with a picture** | Click a knob or button to set it up. Drag to swap, Ctrl and drag to copy. Changes appear on the device at once. |
-| ⌨️ **Button actions** | Mute, push to talk, solo, levels, media keys, sounds, websites, programs, commands, keyboard shortcuts, pages and profiles. |
-| 🎨 **Themes and display** | 8 themes, 12 backgrounds, or your own picture, icons, names and bar colours. |
-| 🗂️ **Pages and profiles** | As many pages as you need, and a profile for each occasion. |
-| 🌍 **Seven languages** | The program speaks English, German, French, Spanish, Brazilian Portuguese, Italian and Polish; the guides are in English and German. [Corrections are welcome](languages/README.md). |
-| ⬆️ **Updates** | One file, no installation. New versions are offered in the program and checked before use. |
+| Feature | What it does for you |
+|:--|:--|
+| **Two&nbsp;mixes** | *Creator* is what you hear, *Audience* is what your stream gets, each with its own levels and mutes. |
+| **Automatic&nbsp;routing** | Discord and games find their own knob when they start. Your default output stays as it is. |
+| **Clean&nbsp;inputs** | `Hercules_XLR_Pure` is only your microphone, `Hercules_Audience` the finished stream mix, for example for OBS. |
+| **Microphone** | Gain, 48 V, noise gate, compressor, limiter and equalizer, with templates. The device does the work. |
+| **Streamer&nbsp;mode** | The device live in the window, to watch and to operate. Also as a small bar. |
+| **Button&nbsp;actions** | Mute, push to talk, solo, levels, media, sounds, websites, programs, commands, shortcuts, pages and profiles. |
+| **OBS** | Scenes, recording, stream, sources and filters on the buttons, volumes on the knobs. Also with OBS on another computer. |
+| **Discord** | Mute, sound off, channels and talk mode on the buttons, volumes on the knobs. The [guide](docs/GUIDE.md) shows the setup. |
+| **Easy&nbsp;setup** | Click a knob or button in the picture, choose, done. Changes appear on the device at once. |
+| **Your&nbsp;look** | 8 themes, 12 backgrounds, or your own picture, icons, names and bar colours. |
+| **Pages&nbsp;and&nbsp;profiles** | As many pages as you need, and a profile for each occasion. A profile can be shared as a file. |
+| **Backup** | Everything in one file and back again. One is made automatically. |
+| **Levels&nbsp;are&nbsp;kept** | The device forgets its levels without power, the software puts them back. |
+| **Seven&nbsp;languages** | English, German, French, Spanish, Brazilian Portuguese, Italian and Polish. [Corrections are welcome](languages/README.md). |
+| **Updates** | One file, no installation. New versions are offered in the program and checked before use. |
 
-### Compact view
+### Streamer mode
+
+![Streamer mode with a page for the stream: the active scene is green, the running recording and the muted microphone are red](docs/images/streamer-mode-2.png)
+
+Click the padlock and all settings disappear. What stays is your Stream 200 XLR as a live picture, and it works like
+the real one:
+
+- **See everything at a glance.** Levels, volumes and mutes move live. What is muted or recording is red, the active
+  scene is green. So you notice before your viewers do that your microphone is off.
+- **Operate it with the mouse.** Press buttons, turn knobs with the wheel or by dragging, change pages. The device
+  follows at once, and what you do on the device shows in the window.
+- **Set the stream mix without hearing it.** Choose *Audience* in the window and change what your stream gets, while your
+  headphones stay on your own mix.
+- **Two pages at the same time.** Pin the page on the device and use another one in the window. That is like having
+  four more knobs and buttons.
+- **Always in sight.** Put it on the second monitor, or keep it in front of the other windows.
+
+### The same as a small bar
 
 ![Compact view with two pages: icon, knob and button, live levels inside the knobs](docs/images/compact.png)
 
-The ring is the volume, the two halves inside are the live levels: left for you, right for your stream.
+No room for the large picture? The symbol beside the padlock makes it a small bar, lying or upright, with one page or
+several. The ring is the volume, the two halves inside are the live levels: left for you, right for your stream. Fields
+without a function take no room.
 
 ### Microphone
 
@@ -114,7 +133,6 @@ You can change all of them. Everything in the config file is described in [Confi
 
 - Tested on SteamOS only. Other distributions with PipeWire should work, reports are welcome.
 - The brightness of the display is set with the button on the back of the device, not by the software.
-- **Planned:** a backup of profiles.
 - **Problems?** Start with `--debug` and add the newest log from `~/.local/state/hercules-stream/` (source checkout:
   `logs/`) to your [issue](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).
 
