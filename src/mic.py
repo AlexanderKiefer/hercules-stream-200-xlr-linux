@@ -6,6 +6,7 @@ was moved (2026-12-30). It forgets them without power, so the software sends the
 
 mic.json: "now" = what the device has, "template" = where that came from, "own" = saved by the user.
 """
+import cmath
 import copy
 import json
 import math
@@ -162,6 +163,36 @@ def curve(points, freqs, rate=48000):
     return total
 
 
+# ---- which tones arrive, for the bars behind the curve
+
+BARS, BLOCK, RATE = 40, 4096, 48000            # bars from 20 Hz to 20 kHz, samples for one look
+_window = [.5 - .5 * math.cos(2 * math.pi * i / BLOCK) for i in range(BLOCK)]
+_turns = [cmath.exp(-2j * math.pi * i / BLOCK) for i in range(BLOCK // 2)]
+_edges = [round(20 * 1000 ** (i / BARS) * BLOCK / RATE) for i in range(BARS + 1)]
+
+
+def _fft(a):
+    n = len(a)
+    if n == 1:
+        return a
+    even = _fft(a[::2])
+    odd = [t * v for t, v in zip(_turns[::BLOCK // n], _fft(a[1::2]))]
+    return [u + v for u, v in zip(even, odd)] + [u - v for u, v in zip(even, odd)]
+
+
+def spectrum(samples):
+    """dB per bar for BLOCK samples of -1..1; a full sine wave is 0 dB."""
+    v = [s * w for s, w in zip(samples, _window)]
+    half = BLOCK // 2                              # two real values in one complex number: half the work
+    z = _fft([complex(a, b) for a, b in zip(v[::2], v[1::2])])
+    power = []
+    for k in range(half):
+        a, b = z[k], z[-k].conjugate()
+        power.append(abs((a + b) / 2 - 1j * (a - b) / 2 * _turns[k]) ** 2)
+    scale = 1 / (1.5 * (BLOCK / 4) ** 2)
+    return [10 * math.log10(sum(power[a:max(b, a + 1)]) * scale + 1e-12) for a, b in zip(_edges, _edges[1:])]
+
+
 def selftest():
     import tempfile
     from stream200 import MIC_INIT_PACKETS
@@ -197,6 +228,10 @@ def selftest():
     ok = abs(curve([[LOW_PASS, 1000, .7071, 0]], (1000,))[0] + 3) < .1 and ok
     lo, hi = curve([[LOW_SHELF, 500, .8, 5]], (20, 20000)), curve([[HIGH_SHELF, 2000, .8, -5]], (20, 20000))
     ok = [round(x) for x in lo + hi] == [5, 0, 0, -5] and ok
+    for f, amp, want in ((1000, 1, 0), (100, .1, -20), (12000, .01, -40)):
+        bars = spectrum([amp * math.sin(2 * math.pi * f * i / RATE) for i in range(BLOCK)])
+        top = bars.index(max(bars))
+        ok = 20 * 1000 ** ((top - .3) / BARS) < f < 20 * 1000 ** ((top + 1.3) / BARS) and abs(max(bars) - want) < 1.5 and ok
     with tempfile.TemporaryDirectory() as folder:
         path = lambda: os.path.join(folder, "mic.json")
         try:
@@ -209,5 +244,5 @@ def selftest():
             ok = load() == (STANDARD, "Standard", {}) and ok
         finally:
             path = old
-    print("  microphone: frames as recorded, ranges, curve, file: %s" % ("OK" if ok else "FAIL"))
+    print("  microphone: frames as recorded, ranges, curve, tones, file: %s" % ("OK" if ok else "FAIL"))
     return ok

@@ -36,6 +36,7 @@ HELP = ("Green: others hear this. Grey: nothing gets through, the noise gate is 
 CURVE_H, SIDE = 200, 8               # of the equalizer
 SEND_MS = 300                                      # the device needs about a quarter of a second for one set
 GOOD = -24, -6                                     # dB of the voice that suit most programs
+BAR_DB = -85, -20                                  # bottom and top of the bars behind the curve
 LOWEST = -80                                       # left end of the level
 SILENT = 10 ** (-90 / 20)                          # below it the noise gate is closed: the device then sends (almost) zeros
 
@@ -95,11 +96,12 @@ class Slider(tk.Canvas):
 
 
 class Level(threading.Thread):
-    """Peak of the microphone in dB, read from its own input. Nothing in the window waits for it."""
+    """Peak and tones of the microphone, read from its own input. Nothing in the window waits for it."""
 
     def __init__(self):
         super().__init__(daemon=True)
         self.peak, self.proc, self.end = 0.0, None, False
+        self.bars = [-99.0] * mic.BARS             # dB
         self.data = self.sound = -9.0              # when something was read, and when it was more than silence
 
     def run(self):
@@ -107,22 +109,28 @@ class Level(threading.Thread):
         while not self.end:
             try:
                 self.proc = subprocess.Popen(
-                    ["parec", "--raw", "--format=float32le", "--rate=16000", "--channels=1", "--latency-msec=40",
+                    ["parec", "--raw", "--format=float32le", "--rate=%d" % mic.RATE, "--channels=1", "--latency-msec=40",
                      "-d", xlr_source.SOURCE_NAME], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                     env=audio.PACTL_ENV)
+                last, turn = array.array("f", bytes(4 * mic.BLOCK)), 0
                 while not self.end:
-                    data = self.proc.stdout.read(2560)
-                    if len(data) < 2560:
+                    data = self.proc.stdout.read(7680)          # 40 ms
+                    if len(data) < 7680:
                         break
-                    top = max(map(abs, array.array("f", data)))
+                    new = array.array("f", data)
+                    last, turn = last[len(new):] + new, turn + 1
+                    top = max(map(abs, new))
                     self.peak, self.data = max(top, self.peak * .8), time.monotonic()
                     if top > SILENT:
                         self.sound = self.data
+                    if turn % 2 == 0:
+                        tones = mic.spectrum(last) if self.data - self.sound < .1 else [-99] * mic.BARS
+                        self.bars = [max(n, b - 5, -99) for n, b in zip(tones, self.bars)]
                 self.proc.kill()
                 self.proc.wait()
             except OSError:
                 pass
-            self.peak = 0.0
+            self.peak, self.bars = 0.0, [-99.0] * mic.BARS
             time.sleep(1)                          # the device comes and goes
 
     def db(self):
@@ -278,9 +286,11 @@ class MicWindow(tk.Toplevel):
         row.pack(fill="x", pady=(16, 6))
         ttk.Label(row, text=T("Equalizer"), font=self.th.font(10, "bold")).pack(side="left")
         self.tip(Help(row, self.th).at("left"), T(
-            "Double-click into the free space for a new point, double-click on a point to remove it. Drag the points to change the sound."))
+            "Double-click into the free space for a new point, double-click on a point to remove it. Drag the points to change the sound. "
+            "The bars show which tones arrive right now."))
         self.count = ttk.Label(row, foreground=self.th.muted)
         self.count.pack(side="right")
+        self.ground_of = None                      # width the background was drawn for
         self.wide = 700                            # until the window knows its own width
         self.plot = tk.Canvas(self.body, width=self.wide, height=CURVE_H, highlightthickness=0, borderwidth=0,
                               background=self.th.panel)
@@ -440,20 +450,33 @@ class MicWindow(tk.Toplevel):
     def _show_points(self, sliders=True):
         th, points = self.th, self.now["eq"]
         ground, grid = mix(th.panel, "#000000", .25) if not self._light() else th.field, mix(th.panel, th.text, .16)
-        p = _Pen(th, (self.wide, CURVE_H), th.panel)
-        p.box((0, 0, self.wide, CURVE_H), 8, ground)
-        for db in (-10, 0, 10):
-            p.line([(SIDE, self._y(db)), (self.wide - SIDE, self._y(db))], grid, 1)
-        for f in (100, 1000, 10000):
-            p.line([(self._x(f), 2), (self._x(f), CURVE_H - 2)], grid, 1)
+        if self.ground_of != self.wide:
+            self.ground_of = self.wide
+            p = _Pen(th, (self.wide, CURVE_H), th.panel)
+            p.box((0, 0, self.wide, CURVE_H), 8, ground)
+            for db in (-10, 0, 10):
+                p.line([(SIDE, self._y(db)), (self.wide - SIDE, self._y(db))], grid, 1)
+            for f in (100, 1000, 10000):
+                p.line([(self._x(f), 2), (self._x(f), CURVE_H - 2)], grid, 1)
+            self.ground = ImageTk.PhotoImage(p.done(), master=self)
         xs = range(SIDE, self.wide - SIDE + 1, 4)
         line = mic.curve(points, [self._at(x, 0)[0] for x in xs])
-        p.line([(x, self._y(max(-16, min(16, db)))) for x, db in zip(xs, line)], th.accent, 2.5)
+        line = [(x, self._y(max(-16, min(16, db)))) for x, db in zip(xs, line)]
+        # curve and points are a picture of their own with an alpha channel, the bars are behind it
+        p, alpha = _Pen(th, (self.wide, CURVE_H), th.accent), _Pen(th, (self.wide, CURVE_H), "#000000")
+        alpha.line(line, "#ffffff", 2.5)
         for i, point in enumerate(points):
             x, y = self._place(point)
             p.disc(x, y, 8, th.text if i == self.chosen else th.field, th.accent, 2)
-        self.image = ImageTk.PhotoImage(p.done(), master=self)
+            alpha.disc(x, y, 8, "#ffffff")
+        top = p.done()
+        top.putalpha(alpha.done().convert("L"))
+        self.image = ImageTk.PhotoImage(top, master=self)
         self.plot.delete("all")
+        self.plot.create_image(0, 0, image=self.ground, anchor="nw")
+        self.bars = [self.plot.create_rectangle(0, 0, 0, 0, width=0, state="hidden", fill=mix(ground, th.ok, .45))
+                     for _ in range(mic.BARS)]
+        self._show_bars()
         self.plot.create_image(0, 0, image=self.image, anchor="nw")
         for db in (-10, 0, 10):
             self.plot.create_text(SIDE, self._y(db) - 8, text="%+d dB" % db if db else "0 dB", anchor="w", fill=th.muted,
@@ -469,6 +492,16 @@ class MicWindow(tk.Toplevel):
             self.filter.current(kind)
             for put, v in zip(self.put_point, (1000 * math.log(f / 20) / math.log(1000), 100 * math.log10(q), boost)):
                 put(v)
+
+    def _show_bars(self):
+        """The tones that arrive right now."""
+        wide, (low, high) = (self.wide - 2 * SIDE) / mic.BARS, BAR_DB
+        for i, (bar, db) in enumerate(zip(self.bars, self.level.bars)):
+            tall = round((CURVE_H - SIDE) * min(1, (db - low) / (high - low)))
+            if tall > 0:
+                self.plot.coords(bar, round(SIDE + i * wide) + 1, CURVE_H - 2 - tall, round(SIDE + (i + 1) * wide) - 1,
+                                 CURVE_H - 2)
+            self.plot.itemconfig(bar, state="normal" if tall > 0 else "hidden")
 
     def _light(self):
         from themes import light
@@ -529,6 +562,7 @@ class MicWindow(tk.Toplevel):
         self.meter.itemconfig(self.bar, fill=colour)
         for m, x in zip(self.marks, at[1:]):
             self.meter.coords(m, x, 0, x, 12)
+        self._show_bars()
         self.words.config(text=text)
         sent = self.level.sent()
         self.sent_dot.config(foreground=self.th.ok if sent else self.th.line)

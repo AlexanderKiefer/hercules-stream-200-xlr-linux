@@ -351,7 +351,7 @@ DE = {
     "Makes loud words quieter and lifts the rest, so your voice stays even. A lot of it also lifts noise.": "Macht laute Wörter leiser und hebt den Rest an, so bleibt die Stimme gleichmäßig. Viel davon hebt auch Geräusche an.",
     "The voice never gets louder than the threshold, even when you shout.": "Die Stimme wird nie lauter als die Schwelle, auch wenn du schreist.",
     "Dynamic microphones need no 48 V. The Hercules pre-amp and condenser microphones do. Never switch it on for a ribbon microphone.": "Dynamische Mikrofone brauchen keine 48 V. Der Hercules-Pre-Amp und Kondensatormikrofone schon. Für ein Bändchenmikrofon nie einschalten.",
-    "Double-click into the free space for a new point, double-click on a point to remove it. Drag the points to change the sound.": "Doppelklick in den freien Raum legt einen Punkt an, Doppelklick auf einen Punkt entfernt ihn. Zieh die Punkte, um den Klang zu ändern.",
+    "Double-click into the free space for a new point, double-click on a point to remove it. Drag the points to change the sound. The bars show which tones arrive right now.": "Doppelklick in den freien Raum legt einen Punkt an, Doppelklick auf einen Punkt entfernt ihn. Zieh die Punkte, um den Klang zu ändern. Die Balken zeigen, welche Töne gerade ankommen.",
     "%d of %d points": "%d von %d Punkten",
     "quiet": "still",
     "low": "leise",

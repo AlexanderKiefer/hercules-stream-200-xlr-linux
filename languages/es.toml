@@ -304,7 +304,7 @@
 "Makes loud words quieter and lifts the rest, so your voice stays even. A lot of it also lifts noise." = "Baja las palabras fuertes y sube el resto, así la voz queda uniforme. En exceso también sube el ruido."
 "The voice never gets louder than the threshold, even when you shout." = "La voz nunca supera el umbral, aunque grites."
 "Dynamic microphones need no 48 V. The Hercules pre-amp and condenser microphones do. Never switch it on for a ribbon microphone." = "Los micrófonos dinámicos no necesitan 48 V. El previo Hercules y los de condensador sí. No los actives nunca con un micrófono de cinta."
-"Double-click into the free space for a new point, double-click on a point to remove it. Drag the points to change the sound." = "Doble clic en el espacio libre para un punto nuevo, doble clic en un punto para quitarlo. Arrastra los puntos para cambiar el sonido."
+"Double-click into the free space for a new point, double-click on a point to remove it. Drag the points to change the sound. The bars show which tones arrive right now." = "Doble clic en el espacio libre para un punto nuevo, doble clic en un punto para quitarlo. Arrastra los puntos para cambiar el sonido. Las barras muestran qué tonos llegan ahora."
 "%d of %d points" = "%d de %d puntos"
 "quiet" = "silencio"
 "low" = "bajo"

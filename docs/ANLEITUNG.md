@@ -143,7 +143,7 @@ Das Hercules rechnet selbst, der PC wird nicht belastet.
 | Noise Gate | Schließt, wenn du nicht sprichst: weniger Tastatur und Lüfter. |
 | Kompressor | Macht laute Wörter leiser und hebt den Rest an. |
 | Limiter | Die Stimme wird nie lauter als die Schwelle. |
-| Equalizer | Klang der Stimme. Doppelklick in den freien Raum legt einen Punkt an, Doppelklick auf einen Punkt entfernt ihn, Ziehen verschiebt ihn. |
+| Equalizer | Klang der Stimme. Doppelklick in den freien Raum legt einen Punkt an, Doppelklick auf einen Punkt entfernt ihn, Ziehen verschiebt ihn. Die Balken zeigen live, welche Töne ankommen. |
 
 Der Punkt beim Pegel zeigt, ob gerade etwas durchkommt: grün wird übertragen, grau nicht. Schieb das **Noise Gate** so weit
 hoch, bis er beim Tippen grau bleibt und beim Sprechen grün wird.

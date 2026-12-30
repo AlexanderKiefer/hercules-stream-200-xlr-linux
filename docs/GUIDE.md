@@ -142,7 +142,7 @@ The Hercules does the work itself, it costs the PC nothing.
 | Noise gate | Closes while you do not speak: less keyboard and fan noise. |
 | Compressor | Makes loud words quieter and lifts the rest. |
 | Limiter | The voice never gets louder than the threshold. |
-| Equalizer | Sound of the voice. Double-click into the free space for a new point, double-click on a point to remove it, drag to move it. |
+| Equalizer | Sound of the voice. Double-click into the free space for a new point, double-click on a point to remove it, drag to move it. The bars show live which tones arrive. |
 
 The dot at the level shows whether something gets through: green is sent, grey is not. Push the **noise gate** up until it
 stays grey while you type and turns green when you speak.
