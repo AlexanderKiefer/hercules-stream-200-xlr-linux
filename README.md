@@ -30,7 +30,7 @@ operate it with the mouse.
 |---|---|
 | 🎚️ **Two mixes** | *Creator* is what you hear, *Audience* is what your stream gets. Level and mute for each one, mixed in the device. |
 | 🔀 **Automatic routing** | Discord and games go to their own output when they start. Your default output is never changed. |
-| 🎙️ **Clean microphone** | `Hercules_XLR_Pure` carries only the XLR microphone, no game or system sound. |
+| 🎙️ **Clean inputs** | `Hercules_XLR_Pure` carries only the XLR microphone, `Hercules_Audience` the complete stream mix, for example for OBS. |
 | 🎛️ **Microphone settings** | Gain, 48 V, noise gate, compressor, limiter and equalizer, with templates. The device does the work. |
 | 📺 **Streamer mode** | Only the device in the window: live levels, turn knobs, press buttons, always in front if you like. |
 | 📏 **Compact view** | The streamer mode as a small bar, lying or upright, with several pages at once. |
@@ -47,6 +47,12 @@ operate it with the mouse.
 ![Compact view with two pages: icon, knob and button, live levels inside the knobs](docs/images/compact.png)
 
 The ring is the volume, the two halves inside are the live levels: left for you, right for your stream.
+
+### Microphone
+
+![Microphone window: template, gain, level, noise gate, compressor, limiter and equalizer](docs/images/microphone.png)
+
+Choose a template and set the gain, that is enough for a good voice. The green dot shows whether others hear you.
 
 ### Themes
 

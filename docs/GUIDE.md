@@ -129,6 +129,8 @@ Under **Settings** you can keep the window always in front.
 
 ## Setting up the microphone
 
+![Microphone window](images/microphone.png)
+
 The button **Microphone** opens its own window. Everything works at once and is kept, **Save** is not needed.
 The Hercules does the work itself, it costs the PC nothing.
 

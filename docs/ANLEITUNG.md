@@ -69,7 +69,7 @@ Die Helligkeit stellst du mit der Taste auf der Rückseite ein (drei Stufen).
 
 ## Einstellungen ändern
 
-![Einstellungen](images/settings.png)
+![Einstellungen](images/settings-de.png)
 
 Klick auf das Symbol im Tray, dann **Einstellungen…**.
 
@@ -129,6 +129,8 @@ Beim Start öffnet sich das Fenster so, wie du es zuletzt genutzt hast, im Strea
 Software im Tray weiter. Unter **Einstellungen** lässt sich das Fenster immer im Vordergrund halten.
 
 ## Mikrofon einstellen
+
+![Mikrofon-Fenster](images/microphone-de.png)
 
 Der Knopf **Mikrofon** öffnet ein eigenes Fenster. Alles wirkt sofort und bleibt erhalten, **Speichern** ist nicht nötig.
 Das Hercules rechnet selbst, der PC wird nicht belastet.
