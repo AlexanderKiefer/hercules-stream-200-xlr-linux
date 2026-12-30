@@ -9,13 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
-## [Unreleased]
+## [1.7.1] - 2026-12-30
 
 ### Added
 - **Discord on buttons and knobs:** mute yourself in Discord itself, so that the others see it, too, switch its sound off,
-  join a voice channel, hang up, switch between voice activity and push to talk, mute a member or change its volume for yourself. Knobs set the
-  volume of Discord, of your microphone there and of single members. Buttons and knobs follow Discord. It needs an
-  application of your own at Discord, set it up under **Plugins**.
+  join or leave a voice channel, hang up, switch between voice activity and push to talk, mute a member or change its
+  volume for yourself. Knobs set the volume of Discord, of your microphone there and of single members. Buttons and
+  knobs follow Discord. It needs an application of your own at Discord, set it up under **Plugins**. The buttons and
+  knobs for single members are only tested with a simulated Discord so far.
 
 ### Changed
 - The volume marks of OBS and Discord on the display follow the knob at once.

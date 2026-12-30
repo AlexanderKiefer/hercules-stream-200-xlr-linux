@@ -32,6 +32,7 @@ operate it with the mouse.
 | 🔀 **Automatic routing** | Discord and games go to their own output when they start. Your default output is never changed. |
 | 🎙️ **Clean inputs** | `Hercules_XLR_Pure` carries only the XLR microphone, `Hercules_Audience` the complete stream mix, for example for OBS. |
 | 🔴 **OBS** | Scenes, recording, stream, sources, filters and media on the buttons, volumes on the knobs. OBS can run on another computer at home. |
+| 💬 **Discord** | Mute yourself, sound off, join and leave channels and talk mode on the buttons, volumes on the knobs. It needs a free application of your own at Discord, the [guide](docs/GUIDE.md) shows how. |
 | 🎛️ **Microphone settings** | Gain, 48 V, noise gate, compressor, limiter and equalizer, with templates. The device does the work. |
 | 📺 **Streamer mode** | Only the device in the window: live levels, turn knobs, press buttons, always in front if you like. |
 | 📏 **Compact view** | The streamer mode as a small bar, lying or upright, with several pages at once. |
@@ -113,7 +114,7 @@ You can change all of them. Everything in the config file is described in [Confi
 
 - Tested on SteamOS only. Other distributions with PipeWire should work, reports are welcome.
 - The brightness of the display is set with the button on the back of the device, not by the software.
-- **Planned:** a plugin for Discord, and a backup of profiles.
+- **Planned:** a backup of profiles.
 - **Problems?** Start with `--debug` and add the newest log from `~/.local/state/hercules-stream/` (source checkout:
   `logs/`) to your [issue](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).
 
