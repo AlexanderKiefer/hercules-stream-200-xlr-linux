@@ -5,7 +5,7 @@
   files/*            pictures and sounds the profiles use, named after their content
   backgrounds/*, themes/*   the user's own ones
 
-The sign-ins (obs.json, discord.json) are never read here, and what is in the file is a list of known things, not
+The sign-ins (obs.json, discord.json, twitch.json) are never read here, and what is in the file is a list of known things, not
 the folder. A shared profile also loses what is personal: see _share().
 
 A file from somebody else is untrusted: it is unpacked in memory with a limit, only known names are used, and
@@ -31,8 +31,8 @@ BIGGEST, TOTAL, COUNT = 50 << 20, 200 << 20, 400
 PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg")
 SOUNDS = (".wav", ".ogg", ".oga", ".opus", ".mp3", ".flac", ".m4a", ".aac")
 REF = "backup:"                                  # a picture or sound that is in the archive
-STARTS = re.compile(r"\s*(cmd|open|app|key|sound)\s*:", re.I)              # buttons that do something on the PC
-PERSONAL = re.compile(r"\s*(cmd|open|profile)\s*:|.*discord:(user|uservol|channel):|.*(alsa|bluez)_(in|out)put\b", re.I | re.S)
+STARTS = re.compile(r"\s*(cmd|open|app|key|sound|twitch:(chat|announce|ad))\s*:|\s*twitch:rule:clear", re.I)  # does something on the PC or in your chat
+PERSONAL = re.compile(r"\s*(cmd|open|profile|twitch:(chat|announce))\s*:|.*discord:(user|uservol|channel):|.*(alsa|bluez)_(in|out)put\b", re.I | re.S)
 KNOWN = re.compile(r"(profiles/[^/]+\.toml|files/(picture|sound)-[0-9a-f]{16}\.[a-z0-9]{2,5}"
                    r"|(backgrounds|themes)/[^/\\\0]{1,120})")
 _one = threading.Lock()
@@ -149,7 +149,7 @@ def _bare(path):
 
 
 def _share(cfg):
-    """(only what the pages look like and do, [what was left out]). Commands, addresses, people and channels of
+    """(only what the pages look like and do, [what was left out]). Commands, addresses, chat messages, people and channels of
     Discord and names of sound devices stay here."""
     out = {"config_version": cfg.get("config_version", 1), "pages": []}
     out["ui"] = {k: v for k, v in cfg.get("ui", {}).items() if k in ("background", "vu_cap_color", "vu_bg_color")}
@@ -524,17 +524,19 @@ def selftest():
                    "stream200": {"poll_hz": 50, "routes": {"chat": "SECRET-app"}}}
             for name in ("config.toml", "profiles/Work.toml"):
                 _put(_dir(*name.split("/")), _dump(cfg).encode())
-            for name in ("obs.json", "discord.json"):
+            for name in ("obs.json", "discord.json", "twitch.json"):
                 _put(_dir(name), b'{"password": "SECRET-login"}')
             _put(_dir("language"), b"de\n")
             i18n._lang = None
             r = write(arc)
             raw = gzip.open(arc).read()
             check("complete", r["profiles"] == 2 and r["files"] == 2 and not r["missing"])
-            check("no sign-in in the file", b"SECRET-login" not in raw and b"obs.json" not in raw and b"discord.json" not in raw)
+            check("no sign-in in the file", b"SECRET-login" not in raw and b"obs.json" not in raw and b"discord.json" not in raw and b"twitch.json" not in raw)
             check("readable by the user only", os.name == "nt" or os.stat(arc).st_mode & 0o77 == 0)
             b = Backup(arc)
             check("commands are found", b.starts()[:1] == ["cmd:echo SECRET-cmd"] and len(b.starts()) == 2)
+            check("chat messages: personal, and shown before", all(r.match("twitch:chat:x") and r.match("twitch:announce:blue:x") and not r.match("twitch:clip") for r in (PERSONAL, STARTS))
+                  and STARTS.match("twitch:ad:30") and STARTS.match("twitch:rule:clear") and not STARTS.match("twitch:rule:slow"))
             os.unlink(pic)
             home(d, "b")
             _put(_dir("discord.json"), b"mine")

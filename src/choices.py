@@ -32,14 +32,20 @@ DISCORD = [("discord:mute", "Mic off", "mic-mute"), ("discord:deaf", "Sound off"
            ("discord:mode", "Talk mode", "chat"), ("discord:user", "Member", "profile"),
            ("discord:uservol", "Volume", "volume-up")]
 DISCORD_SOURCES = [("discord:output", "Output", "volume"), ("discord:input", "Mic", "mic"), ("discord:user", "Member", "profile")]
-SCHEMES = [a[0] for a in ACTIONS] + ["obs", "discord"]
+TWITCH = [("twitch:clip", "Clip", "video"), ("twitch:marker", "Marker", "star"), ("twitch:chat", "Message", "chat"),
+          ("twitch:viewers", "Viewers", "eye"), ("twitch:announce", "Announce", "megaphone"),
+          ("twitch:shield", "Shield", "shield"), ("twitch:rule", "Chat", "filter"), ("twitch:ad", "Ad", "monitor")]
+RULES = [("followers", "Followers only"), ("subscribers", "Subscribers only"), ("emotes", "Emotes only"),
+         ("slow", "Slow mode"), ("clear", "Clear chat")]
+SCHEMES = [a[0] for a in ACTIONS] + ["obs", "discord", "twitch"]
 PAGES = [("next", "Next page", "arrow-right"), ("prev", "Previous page", "arrow-left")]
 PC = [("default", "Standard output"), ("mic", "Standard microphone"), ("browser", "Browser"),
       ("game", "Games (programs)")]
 SHORT = {"default": "Output", "master": "Output", "mic": "Microphone", "browser": "Browser", "game": "Games"}
 STEPS = ["+2", "+5", "+10", "-2", "-5", "-10", "100", "75", "50", "25", "0"]
 MIXES = [("creator", "Creator mix"), ("audience", "Audience mix")]
-START = {"mute": "hw:mic", "hold": "hw:mic", "solo": "hw:mic", "vol": "default:+5", "media": "playpause", "page": "next"}
+START = {"mute": "hw:mic", "hold": "hw:mic", "solo": "hw:mic", "vol": "default:+5", "media": "playpause", "page": "next",
+         "twitch:ad": "30"}
 # names in the supplied configuration that say the same as a suggestion
 SUPPLIED = {"Discord", "Mute Discord", "Master", "Browser", "Video", "Spotify"}
 
@@ -53,7 +59,7 @@ def split(action):
 def tile(action):
     """The field an action belongs to: a file is opened like a website, OBS has one for each action."""
     scheme, arg = split(action)
-    if scheme in ("obs", "discord"):
+    if scheme in ("obs", "discord", "twitch"):
         return scheme + ":" + arg.partition(":")[0]
     return "file" if scheme == "open" and arg[:1] in "/~" else scheme
 
@@ -61,7 +67,7 @@ def tile(action):
 def plugin(value):
     """Whose fields a source or an action is among."""
     who, colon, _ = value.partition(":")
-    return {"obs": "OBS", "discord": "Discord"}.get(who if colon else "", "Default")
+    return {"obs": "OBS", "discord": "Discord", "twitch": "Twitch"}.get(who if colon else "", "Default")
 
 
 def source_tile(lane):
@@ -135,6 +141,14 @@ def suggest_action(action, apps=None, pages=(), tr=T):
             step, _, arg = arg.partition(":")
             icon = {"+": "volume-up", "-": "volume-down"}.get(step[:1], "volume")
         return obs.unpair(arg)[1][:16] or tr(row[1]), icon
+    if scheme == "twitch":
+        row = _name(tile(action), TWITCH) or TWITCH[0]
+        arg = arg.partition(":")[2].strip()
+        if row[0] == "twitch:rule":
+            return tr(dict(RULES).get(arg, row[1]))[:16], "stop" if arg == "clear" else row[2]
+        if row[0] == "twitch:announce":          # the colour is in front of the text
+            arg = arg.partition(":")[2].strip()
+        return (arg[:16] if row[0] != "twitch:ad" else "") or tr(row[1]), row[2]
     if scheme == "obs":
         row = _name(tile(action), OBS) or OBS[0]
         name = arg.partition(":")[2]

@@ -21,7 +21,9 @@ Polish. All but English and German still need a check by native speakers, see [l
   `obs:source:<scene>/<source>`, `obs:filter:<source>/<filter>` (in these two `/` in a name is `%2F` and `%` is `%25`),
   `obs:media:<source>`, `obs:profile:<name>`, `obs:collection:<name>`, `discord:mute`, `discord:deaf`,
   `discord:channel:<id>/<name>`, `discord:leave`, `discord:mode`, `discord:user:<id>/<name>`,
-  `discord:uservol:+10:<id>/<name>`, `none`.
+  `discord:uservol:+10:<id>/<name>`, `twitch:clip`, `twitch:marker[:note]`, `twitch:chat:<text>`,
+  `twitch:viewers`, `twitch:announce:<primary|blue|green|orange|purple>:<text>`, `twitch:shield`,
+  `twitch:rule:<followers|subscribers|emotes|slow|clear>`, `twitch:ad:<30-180>`, `none`.
 - `[stream200] routes`: which programs move to which track.
 
 `python3 src/audio.py list` shows the names of the programs that are playing. Once you edit the file,

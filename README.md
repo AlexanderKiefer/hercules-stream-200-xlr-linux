@@ -36,6 +36,7 @@ operate it with the mouse.
 | **Button&nbsp;actions** | Mute, push to talk, solo, levels, media, sounds, websites, programs, commands, shortcuts, pages and profiles. |
 | **OBS** | Scenes, recording, stream, sources and filters on the buttons, volumes on the knobs. Also with OBS on another computer. |
 | **Discord** | Mute, sound off, channels and talk mode on the buttons, volumes on the knobs. The [guide](docs/GUIDE.md) shows the setup. |
+| **Twitch** | Clip, marker, chat message, announcement, viewers, shield mode, chat rules and ads on the buttons. Connected with one click. |
 | **Easy&nbsp;setup** | Click a knob or button in the picture, choose, done. Changes appear on the device at once. |
 | **Your&nbsp;look** | 8 themes, 12 backgrounds, or your own picture, icons, names and bar colours. |
 | **Pages&nbsp;and&nbsp;profiles** | As many pages as you need, and a profile for each occasion. A profile can be shared as a file. |
@@ -84,6 +85,15 @@ A theme is a small text file, so [making your own](themes/README.md) is easy.
 ### Settings
 
 ![Settings: click a knob or button in the picture to set it up](docs/images/settings.png)
+
+### OBS, Discord and Twitch
+
+![The Twitch actions for a button: clip, marker, message, viewers, announce, shield, chat and ad](docs/images/twitch.png)
+
+Drag an action onto a button. The button shows on the device what is going on: the active scene is green, a running
+recording is red, a clip says whether it has worked. What cannot be undone, like ending the stream or clearing the chat,
+needs a press of a second. The sign-in stays on your computer and is never part of a profile or a backup. Clip, marker,
+viewers and ads are new and have not been tried in a real stream yet: [reports are welcome](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).
 
 ## Install
 

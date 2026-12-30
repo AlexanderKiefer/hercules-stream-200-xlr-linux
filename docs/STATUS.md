@@ -36,4 +36,8 @@ What was verified on hardware (SteamOS). Update it after every device test.
 | Discord: sign-in, muting yourself, sound off, channels, hanging up, talk mode, volumes of output and microphone on the knobs | on the device, with Discord as Flatpak on SteamOS |
 | Discord: muting members and their volume | simulated only |
 | Discord: renewing the permission after days | simulated only |
+| Twitch: sign-in, chat message, announcement, rules of the chat | verified 2026-12-31 |
+| OBS on the same computer under SteamOS: connection | verified 2026-12-31 |
+| Twitch: clip, marker, viewers, ad while live, end of the permission | simulated only |
+| Twitch: shield mode | simulated only |
 | Other distributions | not verified |

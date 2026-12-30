@@ -76,6 +76,8 @@ Klick auf das Symbol im Tray, dann **Einstellungen…**.
 - Änderungen erscheinen sofort am Gerät. **Speichern** behält sie, **Verwerfen** holt den gespeicherten Stand zurück.
 - **Quelle:** `hw:…` ist eine Spur im Gerät. Ein Programmname wie `spotify`, `browser` oder `default` wird unter
   Linux geregelt. Mehrere Namen trennst du mit `|`.
+- **Seiten:** **+** legt eine an. Ein Doppelklick auf den Namen benennt sie um, ebenso das Menü **⋯** daneben. Dort lässt sie sich
+  auch löschen.
 - **Aussehen** (oben rechts) ändert das Fenster.
 - **Hintergrund:** Farbe, eines der 12 mitgelieferten Bilder oder ein eigenes, am besten 480 × 272 Pixel.
 - **Profile:** **Neu…** legt eine Kopie an. Ein Profil gilt, sobald du es auswählst.
@@ -93,7 +95,7 @@ Unter **Einstellungen**, Zeile **Backup**:
 - **Profil teilen…** steht oben im Menü **⋯** neben dem Profil. Es ist zum Weitergeben und enthält nur das angezeigte Profil. Befehle, Webseiten und Dateien auf Tasten,
   Discord-Kanäle und -Mitglieder bleiben weg. Beim Empfänger kommt es als neues Profil dazu.
 
-Die Anmeldung bei OBS und Discord ist nie in der Datei, auf einem neuen PC verbindest du beides neu. Lautstärken gehören
+Die Anmeldung bei OBS, Discord und Twitch ist nie in der Datei, auf einem neuen PC verbindest du alles neu. Lautstärken gehören
 auch nicht dazu. Startet eine Datei etwas auf deinem PC, zeigt die Software es dir vorher. Bei fremden Dateien im
 Zweifel **Nein** wählen.
 
@@ -112,6 +114,7 @@ Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder
 | Seite, Profil | wechseln |
 | Discord | Mikrofon, Ton, Sprachkanal und mehr, siehe [Discord](#discord-auf-tasten-und-reglern) |
 | OBS | Szenen, Aufnahme, Stream, Quellen, Filter und mehr, siehe [OBS](#obs-auf-tasten-und-reglern) |
+| Twitch | Clip, Marker, Chat, Zuschauer und mehr, siehe [Twitch](#twitch-auf-tasten) |
 
 Ziehen im Gerätebild tauscht zwei Regler oder zwei Tasten, auch auf eine andere Seite; mit **Strg** wird kopiert.
 Quellen und Aktionen lassen sich von rechts auf das Bild ziehen.
@@ -260,6 +263,37 @@ ist wieder offen.
 Die Erlaubnis steht in `~/.config/hercules-stream/discord.json`, nur für dich lesbar und nicht in einem Profil. **Trennen**
 löscht sie dort. Im Profil stehen aber die Namen der gewählten Kanäle und Mitglieder.
 
+## Twitch auf Tasten
+
+1. In der Software **Plugins** öffnen, bei Twitch auf **Einstellungen** drücken.
+2. **Verbinden** drücken. Dein Browser öffnet Twitch, die Software zeigt einen Code.
+3. Prüfe, ob bei Twitch derselbe Code steht, und erlaube es dort. Fertig.
+
+Danach unter **Gerät → Tasten** bei **Aktionen von: Twitch** ein Feld auf eine Taste ziehen:
+
+| Feld | Was die Taste macht |
+|---|---|
+| Clip | erstellt einen Clip der letzten Sekunden, nur während du live bist |
+| Marker | setzt einen Marker in der Aufzeichnung, auf Wunsch mit Notiz, nur während du live bist |
+| Nachricht | schreibt deinen Text sofort in deinen Chat |
+| Zuschauer | zeigt, wie viele zuschauen, jede Minute neu; ein Druck fragt sofort nach |
+| Ansage | schreibt eine Ankündigung in deinen Chat, in der Farbe, die du wählst |
+| Abwehr | schaltet den Abwehrmodus um, mit den Regeln, die du dafür bei Twitch eingestellt hast; grün, solange er an ist |
+| Chat | nur Follower, nur Abonnenten, nur Emotes oder Slow-Modus: schaltet um, grün, solange es an ist |
+| Chat: Chat löschen | löscht alle Nachrichten für alle, **eine Sekunde halten** |
+| Werbung | startet 30 bis 180 Sekunden Werbung, **eine Sekunde halten**; nur live und nur für Affiliates und Partner |
+
+Die Taste sagt kurz, ob es geklappt hat, zum Beispiel „Gespeichert“ oder „Nicht live“. Ein Clip kann bis zu einer Minute
+brauchen.
+
+**Nach 30 Tagen neu verbinden?** Normalerweise nicht: Die Software erneuert die Erlaubnis von selbst. Nur wenn du sie 30 Tage
+lang nicht benutzt oder dein Twitch-Passwort änderst, endet die Erlaubnis. Dann sind die Tasten grau, und eine Meldung sagt es
+dir. Drücke unter **Plugins → Twitch** einmal **Verbinden**, deine Tasten bleiben, wie sie sind. Bringt eine neue Version neue
+Twitch-Tasten mit, brauchen nur diese dort einmal **Verbinden**, die anderen laufen weiter.
+
+Die Erlaubnis steht in `~/.config/hercules-stream/twitch.json`, nur für dich lesbar und nicht in einem Profil. **Trennen**
+löscht sie dort. Nachrichten und Ankündigungen stehen im Profil, beim Teilen eines Profils bleiben sie weg.
+
 ## Wenn etwas nicht klappt
 
 | Problem | Lösung |
@@ -268,6 +302,7 @@ löscht sie dort. Im Profil stehen aber die Namen der gewählten Kanäle und Mit
 | Kein Ton aus einem Programm | Ausgabe des Programms auf „Default“ oder `Hercules_System` stellen, Balken und Stummschaltung prüfen |
 | Andere hören deine Spiele oder sich selbst | Als Mikrofon **Hercules_XLR_Pure** statt „Multichannel“ wählen |
 | Dich hört trotzdem niemand, der XLR-Balken im Streamer-Modus bleibt leer | `alsamixer` öffnen, mit F6 das Hercules wählen, F4 drücken und jeden stummen Aufnahmekanal einschalten (Leertaste oder M) |
+| Die Twitch-Tasten sind grau | Clip und Marker gehen nur, während du live bist. Sonst unter **Plugins → Twitch** nachsehen: Ist die Erlaubnis abgelaufen, einmal **Verbinden** drücken |
 | Niemand hört dich | **Mute XLR** und das Mikrofon in Discord prüfen |
 | Display zeigt das Herstellerbild | 8 Sekunden warten, sonst Software neu starten |
 | Nach dem Ausstecken sind Lautstärken anders | Etwa 10 Sekunden warten, die Software stellt sie wieder her. Der Kopfhörerregler gehört nicht dazu |
@@ -277,6 +312,8 @@ Hilft das nicht, starte die Software mit `--debug` und melde das Problem mit dem
 
 ## Noch nicht getestet
 
+- Twitch: Clip, Marker, Zuschauerzahl und Werbung während eines echten Streams, Abwehrmodus (nur gegen eine Nachbildung
+  geprüft)
 - Andere Distributionen als SteamOS
 - Line In, Optisch, Music und Aux als Regler
 - Der Eingang **Hercules_Audience** in OBS (am Gerät mit einem Testton geprüft)

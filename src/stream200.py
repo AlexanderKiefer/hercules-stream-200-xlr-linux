@@ -40,6 +40,7 @@ from i18n import T
 from paths import config_path, ROOT
 import actions
 import discord
+import twitch
 import obs
 import audio                     # PipeWire backend: volume, mute, stream matching
 from sm200 import next_seq       # shared rolling seq — defined once, in the wire-frame builder
@@ -549,10 +550,10 @@ class _Daemon:
         self.worker = worker
         self.verbose = verbose
         self.pages = []
-        self.obs = self.discord = None      # obs.Client and discord.Client of this session
+        self.obs = self.discord = self.twitch = None      # the Client of obs, discord and twitch of this session
         self.configure(cfg)
         self.held = {}                      # button -> what it mutes while it is pressed
-        self.waiting = {}                   # button -> when it was pressed long enough to start the stream
+        self.waiting = {}                   # button -> (when it was pressed long enough, action), see tick()
         self.too_short = 0                  # until then a window says that the button has to be held
         self.mutes = None                   # mutes.Mutes of this session
         self.use_profile = None             # switches to a profile by name, see _Live.switch
@@ -566,12 +567,12 @@ class _Daemon:
         return {"vol": [[self.levels[0][t], self.levels[1][t]] if t < TRACK_HOST else None if v is None else [v]
                         for t, v in zip(tracks, marks)],
                 "muted": [3 if m else self.mutes.lane(t) if t < TRACK_HOST else 0 for m, t in zip(muted, tracks)],
-                "looks": self.looks(page, self.lights(buttons, page)[0]),
+                "looks": self.looks(page, self.lights(buttons, page)[0]), "texts": self.texts(page),
                 **dict(zip(("red", "dark"), self.lights(buttons, page)))}
 
     def _plugin(self, action):
         """The connection an action belongs to, None for those of this software."""
-        return {"obs": self.obs, "discord": self.discord}.get(action.partition(":")[0])
+        return {"obs": self.obs, "discord": self.discord, "twitch": self.twitch}.get(action.partition(":")[0])
 
     def marks(self, page, read):
         """Volume marks of a page. `read` are the ones read last, which is a few times a second; a plugin
@@ -585,6 +586,10 @@ class _Daemon:
         return [p.look(b) if (p := self._plugin(b)) else "run" if red >> i & 1 else ""
                 for i, b in enumerate(self._page_buttons(page))]
 
+    def texts(self, page=None):
+        """What buttons say now in place of their label, "" = nothing."""
+        return [self.twitch.text(b) if self.twitch and b.startswith("twitch:") else "" for b in self._page_buttons(page)]
+
     def lights(self, muted, page=None):
         """(red, dark) as bits: the action buttons that are active, and those of plugins that are not lit."""
         red = dark = 0
@@ -596,10 +601,10 @@ class _Daemon:
 
     def tick(self):
         """Buttons that have to be held for a while."""
-        for key, due in list(self.waiting.items()):
+        for key, (due, action) in list(self.waiting.items()):
             if time.monotonic() >= due:
                 del self.waiting[key]
-                self.obs.do("stream")
+                self._plugin(action).do(action.partition(":")[2])
 
     def configure(self, cfg, page=0):
         """Use this configuration from now on. Other threads read page and pages at any time, so
@@ -612,7 +617,9 @@ class _Daemon:
         self.watch()
 
     def watch(self):
-        """Tell the connection to OBS what the buttons and knobs show."""
+        """Tell the connections to OBS and Twitch what the buttons and knobs show."""
+        if self.twitch:
+            self.twitch.watch([a for p in range(len(self.pages)) for a in self._page_buttons(p)] + list(self.cm.actions.values()))
         if self.obs:
             of = [a for p in range(len(self.pages)) for a in (*self._lanes(p), *self._page_buttons(p))]
             of += self.cm.actions.values()       # "mute:obs:mic" and "vol:obs:mic:+5" follow a volume, too
@@ -670,6 +677,9 @@ class _Daemon:
         elif scheme == "discord":
             if self.discord:
                 self.discord.do(arg)
+        elif scheme == "twitch":
+            if self.twitch and not twitch.hold(action):      # those in tick()
+                self.twitch.do(arg)
         elif scheme in actions.SCHEMES:
             self.worker.q.put(("button", action))
         elif self.verbose:
@@ -710,7 +720,7 @@ class _Daemon:
 
     def release(self, name=None):
         """End of a held button (None = all of them, the session ends): switch back."""
-        if name in self.waiting and self.obs.ok:
+        if name in self.waiting and self._plugin(self.waiting[name][1]).ok:
             self.too_short = time.monotonic() + 3
         self.waiting.pop(name, None) if name else self.waiting.clear()
         for key in [name] if name else list(self.held):
@@ -742,6 +752,9 @@ class _Daemon:
         elif kind == "discord":                 # and discord.json; or it wants to see the channels
             if self.discord:
                 (self.discord.look_again if what == "look" else self.discord.reload)()
+        elif kind == "twitch":
+            if self.twitch:
+                self.twitch.reload()
         elif kind == "page" and isinstance(what, int) and self.pages:
             self.page = what % len(self.pages)
         elif kind in ("push", "set") and what in range(N_LANES):
@@ -770,9 +783,9 @@ class _Daemon:
                       else self.cm.actions.get(name) or "")
             if action.startswith("hold:"):
                 self.held[key] = action[5:], self.mutes.mask if self.mutes else 0
-            if action == "obs:stream" and self.obs:
+            if (action == "obs:stream" or twitch.hold(action)) and self._plugin(action):
                 self.too_short = 0
-                self.waiting[key] = time.monotonic() + obs.HOLD_S
+                self.waiting[key] = time.monotonic() + obs.HOLD_S, action
             if name in LANE_PUSHES:             # dial push -> mute that lane
                 lane = self._lanes(page)[LANE_PUSHES.index(name)]
                 if lane and not is_hw(lane):
@@ -1562,6 +1575,16 @@ def run_daemon(cfg, cfgpath=None, debug=False, tray=None):
     return False
 
 
+def _twitch_ended():
+    """Say it on the desktop, else the buttons would only be grey."""
+    try:
+        _sp.Popen(["notify-send", "-a", "Hercules Stream 200 XLR", "Twitch", T(
+            "Please connect again: in the settings under Plugins. Twitch ends the permission after 30 days without use.")],
+            start_new_session=True, stdout=_sp.DEVNULL, stderr=_sp.DEVNULL)
+    except OSError:                              # the window says it, too
+        pass
+
+
 def _session(cfg, tr, dbg, panel=None, live=None):
     """One plug-in: poll telemetry -> drive PipeWire until the device goes away (OSError) or the
     user quits (KeyboardInterrupt). The poll loop never blocks on pactl (offloaded to the
@@ -1638,6 +1661,10 @@ def _session(cfg, tr, dbg, panel=None, live=None):
     dmn.discord = discord.Client(dbg.log, share=True)
     dmn.discord.heard = _stumm.neu.set
     dmn.discord.start()
+    dmn.twitch = twitch.Client(dbg.log, share=True)
+    dmn.twitch.expired = _twitch_ended
+    dmn.watch()
+    dmn.twitch.start()
     if panel:
         import panel as _panel
         _meter, levels = _LaneMeter(dmn, dbg), _panel.Levels(dbg.log)
@@ -1676,7 +1703,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                     levels.reset()
                     bars = [None] * N_LANES      # nothing left over from the previous page
                     _meter.neu.set()
-                shown, muted, looks = dmn.page, OPEN_LANES, [""] * N_LANES
+                shown, muted, looks, texts = dmn.page, OPEN_LANES, [""] * N_LANES, [""] * N_LANES
                 _stumm.neu.set()
             if n_telem and _stumm.mikro is not None:         # needs the device's own mute state
                 dmn.mutes.follow_mic(_stumm.mikro)
@@ -1690,10 +1717,10 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                 used = sum(1 << i for i, b in enumerate(dmn._page_buttons()) if b and b != "none")
                 red, dark = dmn.lights(st[2])
                 dmn.mutes.light(0xF, used & ~red & ~dark, red)
-                now_looks = dmn.looks(red=red)
-                if panel and now_looks != looks:
-                    seq = panel.paint(tr, shown, looks, now_looks, seq)
-                looks = now_looks
+                now_looks, now_texts = dmn.looks(red=red), dmn.texts()
+                if panel and (now_looks, now_texts) != (looks, texts):
+                    seq = panel.paint(tr, shown, looks, now_looks, seq, texts, now_texts)
+                looks, texts = now_looks, now_texts
             dmn.tick()
             while not link.q.empty():            # clicks in the editor window
                 try:
@@ -1709,7 +1736,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                     "more": {p: dmn.shown(p, *m) for p, m in _stumm.more.items() if p < len(dmn.pages)},
                     "page": dmn.page, "pages": len(dmn.pages), "mix": dmn.mix, "head": dmn.head,
                     "hold": time.monotonic() < dmn.too_short,
-                    "all": dmn.mutes.mask == _mutes.ALL, "red": red, "dark": dark, "looks": looks, "muted": list(muted),
+                    "all": dmn.mutes.mask == _mutes.ALL, "red": red, "dark": dark, "looks": looks, "texts": texts, "muted": list(muted),
                     "vol": [[dmn.levels[0][t], dmn.levels[1][t]] if t < TRACK_HOST else
                             None if v is None else [v] for t, v in zip(tracks, marks)]}
             if n_telem:
@@ -1766,6 +1793,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
         link.stop()
         dmn.obs.stop()
         dmn.discord.stop()
+        dmn.twitch.stop()
         _halter.stop()
         _zuordner.stop()
         _stumm.stop()
@@ -1972,7 +2000,7 @@ def selftest(_args=None):
         ho.handle(("button", "act3", "release"))         # too short
         early = dict(ho.waiting) or not ho.too_short
         ho.handle(("button", "act3", "press"), 0)
-        ho.waiting = {k: t - obs.HOLD_S for k, t in ho.waiting.items()}
+        ho.waiting = {k: (t - obs.HOLD_S, a) for k, (t, a) in ho.waiting.items()}
         ho.tick(), ho.tick()
         ho.handle(("button", "act3", "release"), 0)      # long enough: no notice
         early = early or ho.too_short

@@ -14,6 +14,7 @@ import threading
 import time
 
 RATE = 0.05
+STAYS = 0.2          # a window that only leaves a message is gone by then: nothing is measured for it
 
 
 def path():
@@ -101,16 +102,17 @@ class Server(threading.Thread):
                     if s is self.sock:
                         conn, _ = s.accept()
                         conn.setblocking(False)
-                        clients[conn] = {"rest": b"", "held": set()}
+                        clients[conn] = {"rest": b"", "held": set(), "since": time.monotonic()}
                     elif not self._read(s, clients[s]):
                         gone.append(s)
-                self.wanted = bool(clients)
-                if clients and meter is None:
+                here = [c for c in clients if time.monotonic() - clients[c]["since"] > STAYS]
+                self.wanted = bool(here)
+                if self.wanted and meter is None:
                     meter = self.meter()
-                if clients and self.state and time.monotonic() >= due:
+                if meter and self.state and time.monotonic() >= due:
                     due = time.monotonic() + RATE
                     text = self.message(meter.peaks)
-                    for c in clients:
+                    for c in here:               # sending to one that has just left would lose its message
                         try:
                             if c.send(text) != len(text):
                                 gone.append(c)
@@ -230,6 +232,13 @@ def selftest():
             s.start()
             time.sleep(.1)
             ok = not log and os.stat(path()).st_mode & 0o777 == 0o600
+            c = Client()                         # only a message: nothing is measured
+            c.poll()
+            c.send("page", 3)
+            c.close()
+            ok = ok and s.q.get(timeout=3) == ["page", 3]
+            time.sleep(STAYS * 2)
+            ok = ok and not log
             c = Client()
             m = until(c.poll)
             ok = ok and m and m["page"] == 1 and m["bars"] == [[100, 0], [67], None, [100, 0]] and c.connected
@@ -244,6 +253,12 @@ def selftest():
             ok = ok and sorted((s.q.get(timeout=3) for _ in range(2)), key=str) == [
                 ["button", "act1", "release"], ["button", "act2", "release", 2]]
             ok = ok and until(lambda: log == ["start", "stop"] and not s.wanted)
+            for i in range(5):                   # there is a state now, messages still arrive
+                c = Client()
+                c.poll()
+                c.send("obs", i)
+                c.close()
+                ok = ok and s.q.get(timeout=3) == ["obs", i]
             s.stop()
             s.join(3)
             ok = ok and not os.path.exists(path()) and Client().poll() is None

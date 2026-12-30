@@ -189,7 +189,7 @@ class Panel:
                                for i, g in ((icon, (255,) * 3), (dimmed(icon), (MUTED_GREY,) * 3))))
         buttons = {}
         for pos, action in enumerate(_four(pg.get("buttons"))):
-            if str(action).startswith(("obs:", "discord:", "mute:", "hold:", "solo:")):
+            if str(action).startswith(("obs:", "discord:", "twitch:", "mute:", "hold:", "solo:")):
                 icon, mask, at = r.icon_rgba(rows[1][0][pos]), r.label_mask(rows[1][1][pos]), rows[1][2] + pos
                 buttons[pos] = {k: [(icon_bytes(coloured(icon, k)), at), (label_bytes(mask, ink(k)), at)]
                                 for k in ("", *LOOKS)}
@@ -268,11 +268,17 @@ class Panel:
             self._send(tr, frames)
         return seq
 
-    def paint(self, tr, page, old, new, seq):
-        """Buttons in another look. `old` and `new`: a look for each button."""
+    def paint(self, tr, page, old, new, seq, was=("",) * N, says=("",) * N):
+        """Buttons in another look. `old` and `new`: a look for each button; `was` and `says`: the words a plugin
+        shows in place of the label, "" = none."""
         if page >= len(self.pages):
             return seq
-        el = [e for pos, looks in self.pages[page][3].items() if old[pos] != new[pos] for e in looks[new[pos]]]
+        el = []
+        for pos, looks in self.pages[page][3].items():
+            icon, label = looks[new[pos]]
+            if says[pos]:
+                label = (label_bytes(self.rend.label_mask(says[pos]), ink(new[pos])), label[1])
+            el += ([icon] if old[pos] != new[pos] else []) + ([label] if (old[pos], was[pos]) != (new[pos], says[pos]) else [])
         return self._guard("paint", lambda t, s: self._elements(t, el, s), tr, seq) if el else seq
 
     def mark(self, tr, page, old, new, seq):
@@ -366,6 +372,10 @@ def selftest(cfg):
     n = len(t.out)
     q.paint(t, 0, ("",) * N, ("", "run", "", ""), seq)
     q.paint(t, 0, ("",) * N, ("run", "", "", ""), seq)                   # not a button of OBS
+    n2 = len(t.out)
+    q.paint(t, 0, ("",) * N, ("",) * N, seq, ("",) * N, ("", "37", "", ""))      # only the label
+    ok = ok and [(f[5], f[16]) for f in t.out[n2:]] == [(7, 1)]
+    del t.out[n2:]
     red, rec = q.pages[0][3][1]["run"], q.rend.icon_rgba("record")
     ok = ok and q.ok and [(f[5], f[12], f[16]) for f in t.out[n:]] == [(7, 9, 1), (7, 9, 1), (7, 5, 1)]
     ok = ok and red[1][0][4:8] == bytes((70, 70, 255, 17)) and coloured(rec, "run").getchannel("A").tobytes(

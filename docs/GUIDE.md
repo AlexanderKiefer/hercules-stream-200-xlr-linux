@@ -76,6 +76,8 @@ Click the tray icon, then **Configure…**.
 - Changes appear on the device at once. **Save** keeps them, **Revert** goes back to the saved state.
 - **Match:** `hw:…` is a track in the device. A program name such as `spotify`, `browser` or `default` is
   controlled in Linux. Separate several names with `|`.
+- **Pages:** **+** adds one. A double click on the name renames it, so does the menu **⋯** beside it. There you can delete
+  it, too.
 - **Theme** (top right) changes the look of the window.
 - **Background:** a colour, one of the 12 supplied pictures or your own, ideally 480 × 272 pixels.
 - **Profiles:** **New…** makes a copy. A profile is in use as soon as you select it.
@@ -93,7 +95,7 @@ Under **Settings**, row **Backup**:
 - **Share profile…** is at the top in the menu **⋯** beside the profile. It is for giving away and holds only the profile you see. Commands, websites and files on buttons and
   channels and members of Discord are left out. For the other person it is added as a new profile.
 
-The sign-in to OBS and Discord is never in the file, connect both again on a new PC. Volumes are not in it either. If a
+The sign-in to OBS, Discord and Twitch is never in the file, connect them again on a new PC. Volumes are not in it either. If a
 file starts something on your PC, the software shows you what before. With files from others, choose **No** when in doubt.
 
 The software starts at login only if you switch that on under **Settings** or in the tray menu.
@@ -258,6 +260,36 @@ Buttons and knobs also follow when you change something in Discord.
 The permission is in `~/.config/hercules-stream/discord.json`, readable only by you and not part of a profile. **Disconnect**
 deletes it there. The names of the channels and members you chose are in the profile, though.
 
+## Twitch on buttons
+
+1. In the software open **Plugins** and press **Settings** beside Twitch.
+2. Press **Connect**. Your browser opens Twitch, the software shows a code.
+3. Check that Twitch shows the same code and allow it there. Done.
+
+Then drag a field under **Device → Buttons**, **Actions from: Twitch**, onto a button:
+
+| Field | What the button does |
+|---|---|
+| Clip | makes a clip of the last seconds, only while you are live |
+| Marker | sets a marker in the recording, with a note if you like, only while you are live |
+| Message | writes your text into your chat at once |
+| Viewers | shows how many are watching, new every minute; a press asks at once |
+| Announce | writes an announcement into your chat, in the colour you choose |
+| Shield | switches the shield mode, with the rules you have set for it at Twitch; green while it is on |
+| Chat | followers only, subscribers only, emotes only or slow mode: switches it, green while it is on |
+| Chat: Clear chat | deletes all messages for everybody, **hold it for a second** |
+| Ad | starts an ad of 30 to 180 seconds, **hold it for a second**; only live and only for affiliates and partners |
+
+The button says for a moment whether it has worked, for example "Saved" or "Not live". A clip can take up to a minute.
+
+**Connect again after 30 days?** Normally not: the software renews the permission by itself. Only if you do not use it for 30
+days or change your password at Twitch, the permission ends. Then the buttons are grey and a message tells you. Press
+**Connect** once under **Plugins → Twitch**, your buttons stay as they are. If a new version brings new Twitch buttons, only
+those need **Connect** there once, the others go on.
+
+The permission is in `~/.config/hercules-stream/twitch.json`, readable only by you and not part of a profile. **Disconnect**
+deletes it there. Messages and announcements are in the profile, they are left out when you share it.
+
 ## If something does not work
 
 | Problem | Solution |
@@ -266,6 +298,7 @@ deletes it there. The names of the channels and members you chose are in the pro
 | No sound from a program | Set its output to "Default" or `Hercules_System`, check level and mute |
 | Others hear your games or themselves | Select **Hercules_XLR_Pure** as microphone instead of "Multichannel" |
 | Still nobody hears you, the XLR bar stays empty in streamer mode | Open `alsamixer`, choose the Hercules with F6, press F4 and switch on every muted capture channel (space or M) |
+| The Twitch buttons are grey | Clip and marker only work while you are live. Else look under **Plugins → Twitch**: if the permission has ended, press **Connect** once |
 | Nobody hears you | Check **Mute XLR** and the microphone selected in Discord |
 | The display shows the factory picture | Wait 8 seconds, otherwise restart the software |
 | Volumes differ after unplugging | Wait about 10 seconds, the software puts them back. The headphone dial is not included |
@@ -275,6 +308,7 @@ If that does not help, start the software with `--debug` and report the problem 
 
 ## Not tested yet
 
+- Twitch: clip, marker, viewers and ad during a real stream, shield mode (only checked against a copy)
 - Distributions other than SteamOS
 - Line in, optical, music and aux on a knob
 - The input **Hercules_Audience** in OBS (checked on the device with a test tone)

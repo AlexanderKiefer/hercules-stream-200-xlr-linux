@@ -247,7 +247,10 @@ class CompactView(D.DeviceView):
             if page["buttons"][c] not in ("", "none"):
                 x0, y0, x1, y1 = self._box(n)
                 x, y = (x0 + x1) / 2, (y0 + y1) / 2
-                if page["button_icons"][c]:
+                said = (here.get("texts") or [""] * 4)[c]
+                if said.isdigit():               # how many are watching
+                    self.create_text(x, y, text=said, font=self.th.font(9, "bold"), fill="#46dc6e", tags="live")
+                elif page["button_icons"][c]:
                     put((x, y), self.picture(page["button_icons"][c], (here.get("looks") or [""] * 4)[c]))
                 else:
                     self.create_text(x, y, text=str(c + 1), font=self.th.font(11, "bold"),

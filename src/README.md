@@ -14,6 +14,8 @@ and runtime: [../docs/RUNTIME.md](../docs/RUNTIME.md).
 | `obswin.py` | Its settings in the editor. |
 | `discord.py` | Connection to Discord (local RPC): sign-in, mute, channels, members, volumes, `discord.json`. |
 | `discordwin.py` | Its settings in the editor. |
+| `twitch.py` | Connection to Twitch (Helix): sign-in with a code, clip, marker, chat and its rules, viewers, ads, `twitch.json`. |
+| `twitchwin.py` | Its settings in the editor. |
 | `audio.py` | `pactl` backend: streams, volume, mute, button actions. |
 | `panel.py` | Draws the display: background, icons, labels, bar colours. |
 | `mutes.py` | Mute switches and button LEDs inside the device. |

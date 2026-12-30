@@ -288,6 +288,7 @@ class DeviceView(tk.Canvas):
         self.first, self.seen, self.shown = 0, None, None  # first page in the bar, (pages, page) it was made for
         self.locked = None                                 # locked: operate("button", "act1", "press") and so on
         self.toggle = self.form = lambda: None             # a click on the padlock, on the symbol beside it
+        self.rename, self.hit = lambda: None, None         # a double click on the page shown; what was clicked last
         self.pin, self.pinned, self.home = lambda: None, False, None       # home = the page on the device, if another is shown
         self.text = self.over = None                       # shown at the bottom instead of the name
         self.pressed = self.turning = self.wheel = None
@@ -303,6 +304,7 @@ class DeviceView(tk.Canvas):
         for event, step in (("<Button-4>", -1), ("<Button-5>", 1)):
             self.bind(event, lambda e, s=step: self._wheel(e, s))
         self.bind("<Button-1>", self._click)
+        self.bind("<Double-Button-1>", self._twice)
         self.bind("<B1-Motion>", self._drag)
         self.bind("<ButtonRelease-1>", self._release)
         self.bind("<Motion>", self._move)
@@ -561,8 +563,17 @@ class DeviceView(tk.Canvas):
         self.first = min(self.first, self.last_first)
         return [back] + pages[self.first:fitting(self.first)] + [on] + tail
 
-    def _click(self, e):
+    def _twice(self, e):
+        """The second of two quick clicks: renames the page if both were on its name, else it is a click like any other."""
         hit = self._at(e.x, e.y)
+        if not self.locked and hit and hit == self.hit and hit[0] == "chip" and isinstance(hit[1], int):
+            self.page(hit[1])                              # the picture may still show the one before
+            self.rename()
+        else:
+            self._click(e)
+
+    def _click(self, e):
+        hit = self.hit = self._at(e.x, e.y)
         if hit and hit[0] == "lock":
             self.toggle()
         elif hit and hit[0] == "form":

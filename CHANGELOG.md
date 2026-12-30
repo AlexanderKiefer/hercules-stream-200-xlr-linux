@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
+## [Unreleased]
+
+## [1.7.3] - 2026-12-31
+
+### Added
+- **Twitch** under **Plugins**: buttons for a clip, a marker, a message, an announcement, the number of viewers, the shield mode,
+  the rules of the chat and an ad. The button says whether it has worked. The software renews the permission by itself and says
+  so when it has ended. Sign-in, message, announcement and rules of the chat are tested with a real account, the shield
+  mode, clip, marker, viewers and ad not yet.
+- A double click on the name of a page renames it.
+
+### Fixed
+- The settings of OBS under **Plugins** are folded at the start, also when OBS is not connected.
+- Choosing a page in the window turns the device to it. Before, that only happened together with a change.
+- After the streamer mode had been used, the running software did not notice new settings of OBS and Discord until it was
+  started again.
+
 ## [1.7.2] - 2026-12-30
 
 ### Added

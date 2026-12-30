@@ -52,6 +52,8 @@ import compact                                              # noqa: E402
 import deviceview                                          # noqa: E402
 import discord                                             # noqa: E402
 import discordwin                                          # noqa: E402
+import twitch                                              # noqa: E402
+import twitchwin                                           # noqa: E402
 import obs                                                 # noqa: E402
 import obswin                                              # noqa: E402
 from deviceview import DeviceView, Dropdown, Help, Picker, Tiles                   # noqa: E402
@@ -382,6 +384,7 @@ class ConfigUI:
         self.lock = getattr(self, "lock", None)   # see daemonctl.only_window(); kept when built again
         self._program, self._stay = os.readlink("/proc/self/exe"), None
         self.last_page = 0                       # the page the preview tracks (sticky on Display)
+        self._turn = None                        # a page was chosen, the device does not know yet
         self.icon_values = scan_icons()
         self.match_values = match_candidates()
 
@@ -442,7 +445,7 @@ class ConfigUI:
         self.canvas = DeviceView(left, self.th, self.choose_place, self.show_page, self.add_page, self.page_menu,
                                  self.drop_place)
         self.canvas.pack()
-        self.canvas.toggle = self.toggle_lock
+        self.canvas.toggle, self.canvas.rename = self.toggle_lock, self.rename_page
         self.view = self.canvas                  # in the streamer mode perhaps a compact.CompactView
         self.streamer = load_streamer()
         self.canvas.pin, self.canvas.pinned = self.toggle_pin, self.streamer["pin"]
@@ -644,7 +647,7 @@ class ConfigUI:
         home = state["page"] if state and self._pinned() else None
         if home not in (None, i):                # a page that is not on the device
             state = {**state, "bars": [None] * 4, "vol": [None] * 4, "muted": [0] * 4, "red": 0, "dark": 0,
-                     "looks": None, **((state.get("more") or {}).get(str(i)) or {})}
+                     "looks": None, "texts": None, **((state.get("more") or {}).get(str(i)) or {})}
         if self.view is not self.canvas:
             pages = [(n, self._page_dict(n)) for n in self._compact_pages()]
             if str(pages) != self._live_key:
@@ -656,13 +659,14 @@ class ConfigUI:
         grey = tuple(m == 3 for m in state["muted"]) if state else (False,) * 4
         page, ui = self._page_dict(i), self._ui_dict()
         looks = tuple(state and state.get("looks") or ("",) * 4)
-        key = (i, grey, looks, home, str(page), str(ui))
+        texts = tuple(state and state.get("texts") or ("",) * 4)
+        key = (i, grey, looks, texts, home, str(page), str(ui))
         if key != self._live_key:
             self._live_key = key
             self.canvas.track = "#%02x%02x%02x" % rgb_of(ui.get("vu_bg_color", "#20a820"))
             self.canvas.cap = "#%02x%02x%02x" % rgb_of(ui.get("vu_cap_color", "#ffffff"))
             self.canvas.home = home
-            self.canvas.show(self.render_preview(page, ui, 1, grey, looks),
+            self.canvas.show(self.render_preview(page, ui, 1, grey, looks, texts),
                              [v["name"].get() or "Page" for v in self.page_vars], i, None)
         self.canvas.live(state, [not m.startswith("hw:") if m else None for m in (x.strip() for x in page["lanes"])])
 
@@ -682,7 +686,8 @@ class ConfigUI:
         self._heading(f, T("Plugins"), T("Connections to other programs. Then choose their actions for the buttons.")).pack(
             anchor="w", pady=(0, 12))
         for icon, name, what in (("record", "OBS", "Scenes, recording and stream"),
-                                 ("voice", "Discord", "Microphone, channels, volume")):
+                                 ("voice", "Discord", "Microphone, channels, volume"),
+                                 ("video", "Twitch", "Clips, chat, viewers and more")):
             row = ttk.Frame(f)
             row.pack(anchor="w", pady=(0, 6))
             pic = self._icons.setdefault("plugin:" + icon, ImageTk.PhotoImage(
@@ -698,10 +703,13 @@ class ConfigUI:
             ttk.Label(row, text=T(what), foreground=self.th.muted).pack(anchor="w")
             if name == "OBS":
                 self.obs = obswin.Settings(f, self.th, self._row, self._new_plugins, dot, fold)
-                self.obs.pack(anchor="w", pady=(0, 24))
+                self.obs.pack(anchor="w", pady=(0, 18))
+            elif name == "Twitch":
+                self.twitch = twitchwin.Settings(f, self.th, self._row, self._new_plugins, dot, fold, self._open_url)
+                self.twitch.pack(anchor="w")
             else:
                 self.discord = discordwin.Settings(f, self.th, self._row, self._new_plugins, dot, fold, self._open_url)
-                self.discord.pack(anchor="w")
+                self.discord.pack(anchor="w", pady=(0, 18))
 
     def _tile_picture(self, icon):
         im = self.rend.icon_rgba(icon).resize((28, 28), Image.LANCZOS)
@@ -824,7 +832,7 @@ class ConfigUI:
     def show_page(self, i):
         if self.place[0] == "side":
             self.place = ("knob", 0)
-        self.last_page = i
+        self.last_page = self._turn = i          # the device turns to it, too
         self.choose_place(self.place)
 
     @property
@@ -1096,6 +1104,9 @@ class ConfigUI:
             elif scheme.startswith("discord:"):
                 kind = scheme[8:]
                 scheme, arg = "discord", arg and kind + ":" + arg if kind in ("channel", "user", "uservol") else kind
+            elif scheme.startswith("twitch:"):             # a message without words is no action yet
+                kind = scheme[7:]
+                scheme, arg = "twitch", (kind + ":" + arg if arg.strip() else "" if kind in ("chat", "announce", "rule", "ad") else kind)
             old, new = var.get(), compose_action(scheme, arg)
             var.set(new)
             if follow:
@@ -1233,6 +1244,21 @@ class ConfigUI:
                     p, self, name, put, "Only for you, the others still hear them.")),
                 "discord:uservol": ("Which member, how much?", lambda p: discordwin.member_field(
                     p, self, name, put, "How loud you hear this member, only for you.", steps=True)),
+                "twitch:clip": ("Make a clip of the last seconds", lambda p: twitchwin.note(p, self, twitchwin.LIVE)),
+                "twitch:marker": ("Set a marker, with which note?", lambda p: twitchwin.words(
+                    p, self, name, put, twitch.NOTE, twitchwin.LIVE),
+                    "You find markers in Twitch in the recording of the stream. The note may stay empty."),
+                "twitch:chat": ("Write what into your chat?", lambda p: twitchwin.words(
+                    p, self, name, put, twitch.CHAT, "One press sends it at once, in your name.")),
+                "twitch:viewers": ("Show how many are watching", lambda p: twitchwin.note(
+                    p, self, "The number is under the symbol and is renewed every minute. A press renews it at once.")),
+                "twitch:announce": ("Announce what in your chat?", lambda p: twitchwin.announcement(p, self, name, put),
+                                    "An announcement stands out in the chat, in the colour you choose."),
+                "twitch:shield": ("Switch the shield mode", lambda p: twitchwin.note(
+                    p, self, "Protects your chat from attacks with the rules you have set for it at Twitch. The button is green while it is on.")),
+                "twitch:rule": ("What should happen in the chat?", lambda p: twitchwin.rule(p, self, name, put)),
+                "twitch:ad": ("How long should the ad be?", lambda p: twitchwin.choice(
+                    p, self, name, put, [(str(s), T("%d seconds") % s) for s in twitch.ADS], twitchwin.AD)),
                 "obs:scene": ("Which scene?", lambda p: obswin.one_field(p, self, name, put, "scenes")),
                 "obs:source": ("Show or hide which source?", lambda p: obswin.two_field(p, self, name, put, "items"),
                                "First the scene or the group, then the source in it."),
@@ -1261,6 +1287,8 @@ class ConfigUI:
             groups["OBS"] = choices.OBS
         if discord.load()["on"] or choices.tile(var.get())[:8] == "discord:":
             groups["Discord"] = choices.DISCORD
+        if twitch.load()["on"] or choices.tile(var.get())[:7] == "twitch:":
+            groups["Twitch"] = choices.TWITCH
 
         tiles = self._grouped(f, "Actions from", groups, lambda: choices.tile(var.get()), "none", pick, "button")
         box = tiles.box = self._detail(f, 166)
@@ -1448,7 +1476,7 @@ class ConfigUI:
         back = ttk.Button(row, text=T("Restore…"), command=lambda: self.choose_backup(back))
         back.pack(side="left", padx=(0, 6))
         tip(Help(row, self.th).at("left"), T("Everything in one file: profiles, pictures, sounds, own themes and the microphone. "
-                                             "The sign-in to OBS and Discord is never in it.\n\nThe software also makes one by itself and "
+                                             "The sign-in to OBS, Discord and Twitch is never in it.\n\nThe software also makes one by itself and "
                                              "renews it when something has changed.\n\nTo give a profile "
                                              "away, use Share profile in the menu beside its name."))
 
@@ -1685,9 +1713,9 @@ class ConfigUI:
         self._box(d, x + 12, y, x + 13, bottom, (255, 255, 255))
         self._box(d, x + 10, y, x + 13, y + 1, (255, 255, 255))
 
-    def render_preview(self, page, ui, scale=1, live=None, looks=("",) * 4):
+    def render_preview(self, page, ui, scale=1, live=None, looks=("",) * 4, texts=("",) * 4):
         """live = per knob whether it is muted: bars at full height, the view covers them (DeviceView.live).
-        looks = per button, see panel.LOOKS."""
+        looks = per button, see panel.LOOKS; texts = what it says in place of its label."""
         img = panel.background_image(self.rend, str(ui.get("background") or ""))
         img = img.resize((PANEL_W * DRAW, PANEL_H * DRAW), Image.BICUBIC)
         d = ImageDraw.Draw(img)
@@ -1715,7 +1743,7 @@ class ConfigUI:
                                 outline=(70, 70, 84), width=DRAW)
             if not empty:
                 self._paste_icon(img, page["button_icons"][c], cx - 16, 210, looks[c])
-                self._paste_label(img, page["button_labels"][c], left + 5, 242, looks[c])
+                self._paste_label(img, texts[c] or page["button_labels"][c], left + 5, 242, looks[c])
 
         return img.resize((int(PANEL_W * scale), int(PANEL_H * scale)), Image.LANCZOS)
 
@@ -1819,13 +1847,18 @@ class ConfigUI:
     def _live_push(self):
         """Show the current values on the device. Nothing is saved."""
         self._live_job = None
+        turn, self._turn = self._turn, None
         if self.link:                            # locked: the page on the device is not ours to choose
             return
         if not self.profile:                     # some other file: the daemon may not even use it
             return
         self._sync_all()
         text = toml_dump(self.cfg)
-        if text == self._sent or not daemonctl.apply_live(text, min(self.last_page, len(self.page_vars) - 1)):
+        if text == self._sent:
+            if turn is not None and turn < len(self.page_vars):
+                obswin.tell("page", turn)
+            return
+        if not daemonctl.apply_live(text, min(self.last_page, len(self.page_vars) - 1)):
             return
         self._sent = text
         if text != self._clean:

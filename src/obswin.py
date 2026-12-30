@@ -105,7 +105,7 @@ class Settings(Fold):
         self.button.pack(anchor="w")
         self._place()
         self.on = s["on"]
-        self.fold(self.on)
+        self.fold(True)
         self.client = obs.Client()               # only to notice when OBS comes and goes
         self.client.start()
         self.seen, self.got, self.later = None, None, 0
