@@ -9,11 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
-## [Unreleased]
+## [1.7.2] - 2026-12-30
 
 ### Added
-- Settings, **Backup**: everything in one file and back again, on another PC, too. **Share profile** beside the profile makes a file to give
-  away, without commands, addresses and names from Discord. The sign-in to OBS and Discord is never in these files.
+- **Backup** under **Settings**: profiles, pictures, sounds, own themes and the microphone in one file and back again, on
+  another PC, too. **Share profile** in the menu beside the profile makes a file to give away, without commands, addresses
+  and names from Discord. The sign-in to OBS and Discord is never in these files.
 - One automatic backup, renewed when something has changed. It is under **Restore…**.
 - The tip of a level bar stays at the top for a moment and then falls, as on the device. In the small bar, too.
 
