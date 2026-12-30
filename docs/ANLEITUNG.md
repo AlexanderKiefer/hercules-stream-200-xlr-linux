@@ -145,6 +145,9 @@ der Ring am Regler die Lautstärke, die zwei Halbkreise innen sind die Pegel (li
 erscheinen beim Überfahren. Unter **Einstellungen** wählst du bei **Kompakte Ansicht**, welche Seiten die Leiste zeigt,
 auch mehrere zugleich. Ein Feld, bei dem Regler und Taste leer sind, wird weggelassen.
 
+Passt sie nicht in einer Reihe auf den Bildschirm, geht sie in der nächsten weiter. Zurück kommst du immer auch mit der
+**rechten Maustaste** auf die Leiste oder das Gerätebild: **Zurück zu den Einstellungen**.
+
 ![Kompakte Ansicht mit zwei Seiten](images/compact.png)
 
 **Pegel nach dem Einschalten:** Das Gerät vergisst seine Pegel ohne Strom. Die Software merkt sie sich und stellt sie nach

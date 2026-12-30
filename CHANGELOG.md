@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.4] - 2026-12-31
+
+### Fixed
+- Compact view with many pages: the bar was longer than the monitor and the padlock out of reach, also after a restart. It
+  now goes on in a second row or column, and the window stays on the monitor.
+- The right mouse button on the bar or the picture is another way back to the settings.
+
 ## [1.7.3] - 2026-12-31
 
 ### Added

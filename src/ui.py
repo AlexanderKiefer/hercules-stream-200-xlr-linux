@@ -103,6 +103,7 @@ def selftest():
     import levels
     import mic
     import livelink
+    import monitors
     import mutes
     import discord
     import twitch
@@ -116,6 +117,7 @@ def selftest():
     ok = themes.selftest() and ok
     ok = mutes.selftest() and ok
     ok = livelink.selftest() and ok
+    ok = monitors.selftest() and ok
     ok = levels.selftest() and ok
     ok = mic.selftest() and ok
     ok = obs.selftest() and ok

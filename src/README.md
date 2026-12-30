@@ -8,6 +8,7 @@ and runtime: [../docs/RUNTIME.md](../docs/RUNTIME.md).
 | `ui.py` | Entry point: checks, config, single instance, tray start. |
 | `stream200.py` | USB transport, telemetry, control map, daemon, stream routing, console status. |
 | `xlr_source.py` | Microphone source, audience mix as an input and one output per device track. |
+| `monitors.py` | On which monitor the window is, so that it stays on it. |
 | `mic.py` | Settings of the microphone: templates, frames for the device, `mic.json`. |
 | `micwin.py` | Its page in the editor. |
 | `obs.py` | Connection to OBS (obs-websocket): scenes, recording, stream, sources, filters, media, volumes, `obs.json`. |

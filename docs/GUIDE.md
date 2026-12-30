@@ -143,6 +143,9 @@ its volume, the two halves inside are the levels (left Creator, right Audience).
 Under **Settings**, **Compact view** chooses which pages the bar shows, several at once if you like.
 A field whose knob and button are both empty is left out.
 
+If it does not fit on the monitor in one row, it goes on in the next. The **right mouse button** on the bar or on the
+picture of the device is always another way back: **Back to the settings**.
+
 ![Compact view with two pages](images/compact.png)
 
 **Levels after switching on:** the device forgets its levels without power. The software remembers them and puts them back

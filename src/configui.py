@@ -49,6 +49,7 @@ from render import Renderer, parse_rgb                       # noqa: E402
 import panel                                                # noqa: E402
 import themes                                               # noqa: E402
 import compact                                              # noqa: E402
+import monitors                                             # noqa: E402
 import deviceview                                          # noqa: E402
 import discord                                             # noqa: E402
 import discordwin                                          # noqa: E402
@@ -509,9 +510,22 @@ class ConfigUI:
         mark(locked_marker(), self.link)         # the next start opens the window the same way
 
     def _resize(self, size):
-        self.root.minsize(1, 1)
-        self.root.geometry("%dx%d" % tuple(size))
-        self.root.minsize(*size)
+        """And never beyond the edge of the monitor: the padlock has to stay in reach."""
+        root, place = self.root, ""
+        if root.winfo_viewable() and tuple(size) != (root.winfo_width(), root.winfo_height()):
+            x, y, top = root.winfo_rootx(), root.winfo_rooty(), root.winfo_rooty() - root.winfo_y()
+            to = monitors.inside(monitors.around(root), x, y, *size, top)
+            if to != (x, y):
+                place = "+%d+%d" % (to[0] - (x - root.winfo_x()), to[1] - top)
+        root.minsize(1, 1)
+        root.geometry("%dx%d%s" % (*size, place))
+        root.minsize(*size)
+
+    def _locked_menu(self, e):
+        """The right button of the mouse, anywhere on the picture: another way out."""
+        if self.link:
+            self._menu(e.x_root, e.y_root, [(T("Back to the settings"), self.toggle_lock),
+                                            (T("Other view: large, lying, upright"), self.next_form)])
 
     def _no_compact(self):
         """The large picture again."""
@@ -532,6 +546,7 @@ class ConfigUI:
             view.toggle, self.hint = self.toggle_lock, Tooltip(view, "", 900, pointer=True)
             view.hint = self._hint
             view.pack()
+        self.view.bind("<Button-3>", self._locked_menu)
         self.view.form, self.view.locked = self.next_form, self.view.wrap(self._operate)
         self._live_key = None
         if self.view is self.canvas:
@@ -652,6 +667,8 @@ class ConfigUI:
             pages = [(n, self._page_dict(n)) for n in self._compact_pages()]
             if str(pages) != self._live_key:
                 self._live_key = str(pages)
+                _, _, w, h = monitors.around(self.root)          # less a title bar and the bar of the desktop
+                self.view.room = h - 100 if self.view.upright else w - 40
                 self.view.show(pages)
                 self._resize(self.view.dims)
             self.view.live(state)

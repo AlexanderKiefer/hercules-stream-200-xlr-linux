@@ -1,5 +1,6 @@
 """compact.py — the streamer mode as a small bar: per knob its icon, the knob and the button, then Creator,
-Audience and the speaker button. Lying or upright, with one page or several at once.
+Audience and the speaker button. Lying or upright, with one page or several at once. What is longer than the
+monitor goes on in a second row or column.
 
 The clicks work as in the large picture (deviceview.DeviceView). A knob or button here is numbered through all
 pages shown: page in the bar * 4 + number. A field whose knob and button are both empty is left out.
@@ -18,6 +19,7 @@ RING, SCALE_R, INNER = 27, 14.5, 19              # volume, level, the disc it is
 #           icon, knob, button (middle), half button (along, across), thickness of the bar
 LYING = (24, 70, 121, (25, 15), 146)
 UPRIGHT = (26, 74, 134, (24, 17), 168)
+TAIL, TAIL_UP = 116, 106                         # what comes after the knobs, lying and upright
 
 
 def ring(th, percent, muted):
@@ -70,7 +72,8 @@ class CompactView(D.DeviceView):
         """icon(name) -> RGBA picture of 32 x 32 or more"""
         super().__init__(parent, th, *[None] * 5)
         self.upright, self.icon, self.pages, self.dims = upright, icon, [], (1, 1)
-        self.fields, self.end = {}, EDGE         # see _lay
+        self.fields, self.end, self.rows, self.long = {}, EDGE, 1, 0       # see _lay
+        self.room = 10 ** 6                      # how long the bar may be
         self.hint = None                         # shows a text beside the pointer, see _over
         photo = lambda im: ImageTk.PhotoImage(im, master=self)
         self.ring = lru_cache(maxsize=256)(lambda *a: photo(ring(th, *a)))
@@ -100,36 +103,63 @@ class CompactView(D.DeviceView):
     def _xy(self, along, across):
         return (across, along) if self.upright else (along, across)
 
-    def _along(self, n):
-        return self.fields[n]
+    @property
+    def thick(self):
+        """Of one row or column."""
+        return (UPRIGHT if self.upright else LYING)[4]
 
-    def _lay(self):
-        """{number: middle} of the fields that are used, the lines between the pages, and where they end."""
-        at, fields, lines = EDGE, {}, []
+    def _along(self, n):
+        return self.fields[n][0]
+
+    def _spot(self, n, across):
+        """A place of field n in the window."""
+        at, row = self.fields[n]
+        return self._xy(at, across + row * self.thick)
+
+    def _rows(self, limit):
+        """The pages, one after the other, and a new row when the next one goes beyond the limit:
+        {number: (middle, row)} of the fields that are used, [(place, row)] of the lines after a page, [end of each row]."""
+        fields, lines, ends = {}, [], [EDGE]
         for i, (_number, page) in enumerate(self.pages):
             used = [c for c in range(4) if page["lanes"][c].strip() or page["buttons"][c] not in ("", "none")]
+            if not used:
+                continue
+            if ends[-1] > EDGE and ends[-1] + STEP * len(used) + BETWEEN > limit:
+                ends.append(EDGE)
             for c in used:
-                fields[4 * i + c] = at + STEP // 2
-                at += STEP
-            if used:
-                at += BETWEEN
-                lines.append(at - BETWEEN / 2 - 1)
-        return fields, lines, at
+                fields[4 * i + c] = ends[-1] + STEP // 2, len(ends) - 1
+                ends[-1] += STEP
+            ends[-1] += BETWEEN
+            lines.append((ends[-1] - BETWEEN / 2 - 1, len(ends) - 1))
+        return fields, lines, ends
+
+    def _lay(self):
+        """As few rows as possible, and these about equally long. The last one also has what comes after the knobs."""
+        limit = self.room - (TAIL_UP if self.upright else TAIL)
+        got = self._rows(limit)
+        while len(got[2]) > 1:
+            less = self._rows(max(got[2]) - 1)
+            if len(less[2]) > len(got[2]) or max(less[2]) >= max(got[2]):
+                break
+            got = less
+        return got
 
     def _box(self, n):
         """The button below knob n."""
         _, _, across, (a, b), _ = UPRIGHT if self.upright else LYING
-        x, y = self._xy(self._along(n), across)
+        x, y = self._spot(n, across)
         return x - a, y - b, x + a, y + b
 
     def _places(self):
         """What comes after the knobs: {name: box}, and the size of the bar."""
-        e = self.end
+        e, o = self.end, (self.rows - 1) * self.thick
         if self.upright:
-            return {"creator": (12, e, 81, e + 48), "audience": (87, e, 156, e + 48), "mute": (12, e + 54, 105, e + 96),
-                    "lock": (108, e + 60, 134, e + 90), "form": (134, e + 60, 160, e + 90)}, (168, e + 106)
-        return {"creator": (e, 12, e + 48, 70), "audience": (e, 76, e + 48, 134), "mute": (e + 54, 12, e + 106, 98),
-                "lock": (e + 54, 106, e + 80, 134), "form": (e + 80, 106, e + 106, 134)}, (e + 116, 146)
+            return {"creator": (o + 12, e, o + 81, e + 48), "audience": (o + 87, e, o + 156, e + 48),
+                    "mute": (o + 12, e + 54, o + 105, e + 96), "lock": (o + 108, e + 60, o + 134, e + 90),
+                    "form": (o + 134, e + 60, o + 160, e + 90)}, (o + 168, max(self.long, e + TAIL_UP))
+        return {"creator": (e, o + 12, e + 48, o + 70), "audience": (e, o + 76, e + 48, o + 134),
+                "mute": (e + 54, o + 12, e + 106, o + 98), "lock": (e + 54, o + 106, e + 80, o + 134),
+                "form": (e + 80, o + 106, e + 106, o + 134)}, (max(self.long, e + TAIL), o + 146)
 
     def _at(self, x, y):
         for name, (x0, y0, x1, y1) in self._places()[0].items() if self.pages else ():
@@ -137,7 +167,7 @@ class CompactView(D.DeviceView):
                 return (name, 0) if name in ("lock", "form") else ("side", "mute" if name == "mute" else "creator")
         knob = (UPRIGHT if self.upright else LYING)[1]
         for n in self.fields:
-            a, b = self._xy(self._along(n), knob)
+            a, b = self._spot(n, knob)
             if (x - a) ** 2 + (y - b) ** 2 <= (RING + 3) ** 2:
                 return "knob", n
             x0, y0, x1, y1 = self._box(n)
@@ -175,7 +205,8 @@ class CompactView(D.DeviceView):
     def show(self, pages):
         """pages = [(number, page)], in this order"""
         th, self.pages = self.th, pages
-        self.fields, lines, self.end = self._lay()
+        self.fields, lines, ends = self._lay()
+        self.end, self.rows, self.long = ends[-1], len(ends), max(ends) - BETWEEN + EDGE
         places, self.dims = self._places()
         w, h = self.dims
         self.now = (self.now + [None] * 4 * len(pages))[:4 * len(pages)]
@@ -184,8 +215,11 @@ class CompactView(D.DeviceView):
         p = D._Pen(th, (w, h), th.window)
         edge, face, ink = mix(th.device, "#ffffff", .16), mix(th.device, "#ffffff", .07), "#d8d8e0"
         p.box((2, 2, w - 2, h - 2), 14, th.device, mix(th.window, th.text, .22), 1.5)
-        for a in lines:                          # a line after each page
-            p.line([self._xy(a, 14), self._xy(a, (w if self.upright else h) - 14)], edge, 1.5)
+        for a, row in lines:                     # a line after each page, but not at the end of a row
+            if a + BETWEEN / 2 + 1 < ends[row] or row == len(ends) - 1:
+                p.line([self._xy(a, row * self.thick + 14), self._xy(a, (row + 1) * self.thick - 14)], edge, 1.5)
+        for row in range(1, len(ends)):
+            p.line([self._xy(14, row * self.thick), self._xy((h if self.upright else w) - 14, row * self.thick)], edge, 1.5)
         for n in self.fields:
             used = pages[n // 4][1]["buttons"][n % 4] not in ("", "none")
             p.box(self._box(n), 7, face if used else th.device, edge if used else face, 1.5)
@@ -218,7 +252,7 @@ class CompactView(D.DeviceView):
         put = lambda xy, im, **kw: self.create_image(*xy, image=im, tags="live", **kw)
         for n in self.fields:
             number, page = self.pages[n // 4]
-            c, at = n % 4, self._along(n)
+            c = n % 4
             here = s if number == s["page"] else (s.get("more") or {}).get(str(number)) or {}
             vol, off = (here.get("vol") or [None] * 4)[c], (here.get("muted") or [0] * 4)[c]
             bars, red, dark = (here.get("bars") or [None] * 4)[c], *((here.get(k) or 0) >> c & 1 for k in ("red", "dark"))
@@ -228,7 +262,7 @@ class CompactView(D.DeviceView):
                 mine = 1 if vol and len(vol) > 1 and self.mix else 0
                 turned = self._turned(n, vol)
                 vol = turned or vol
-                x, y = self._xy(at, knob)
+                x, y = self._spot(n, knob)
                 put((x, y), self.ring(vol[mine] if vol else 0, bool(off == 3 or off >> mine & 1)))
                 if turned:
                     self.create_text(x, y, text=str(vol[mine]), fill="#ffffff", font=self.th.font(11, "bold"),
@@ -243,7 +277,7 @@ class CompactView(D.DeviceView):
                         if high and not mute:
                             put((x, y), self.tip(bool(k), high), **side)
                 if page["icons"][c]:
-                    put(self._xy(at, icon), self.picture(page["icons"][c], "gone" if off == 3 else ""))
+                    put(self._spot(n, icon), self.picture(page["icons"][c], "gone" if off == 3 else ""))
             if page["buttons"][c] not in ("", "none"):
                 x0, y0, x1, y1 = self._box(n)
                 x, y = (x0 + x1) / 2, (y0 + y1) / 2
