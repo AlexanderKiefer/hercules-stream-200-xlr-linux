@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from i18n import T
 from paths import config_path, ROOT
 import actions
+import discord
 import obs
 import audio                     # PipeWire backend: volume, mute, stream matching
 from sm200 import next_seq       # shared rolling seq — defined once, in the wire-frame builder
@@ -543,7 +544,7 @@ class _Daemon:
         self.worker = worker
         self.verbose = verbose
         self.pages = []
-        self.obs = None                     # obs.Client of this session
+        self.obs = self.discord = None      # obs.Client and discord.Client of this session
         self.configure(cfg)
         self.held = {}                      # button -> what it mutes while it is pressed
         self.waiting = {}                   # button -> when it was pressed long enough to start the stream
@@ -562,15 +563,19 @@ class _Daemon:
                 "muted": [3 if m else self.mutes.lane(t) if t < TRACK_HOST else 0 for m, t in zip(muted, tracks)],
                 "looks": self.looks(page), **dict(zip(("red", "dark"), self.lights(buttons, page)))}
 
+    def _plugin(self, action):
+        """The connection an action belongs to, None for those of this software."""
+        return {"obs": self.obs, "discord": self.discord}.get(action.partition(":")[0])
+
     def looks(self, page=None):
         """How the buttons look on the display, see panel.LOOKS."""
-        return [self.obs.look(b) if self.obs and b.startswith("obs:") else "" for b in self._page_buttons(page)]
+        return [p.look(b) if (p := self._plugin(b)) else "" for b in self._page_buttons(page)]
 
     def lights(self, muted, page=None):
-        """(red, dark) as bits: the action buttons that are active, and those of OBS that are not lit."""
+        """(red, dark) as bits: the action buttons that are active, and those of plugins that are not lit."""
         red = dark = 0
         for i, (m, b) in enumerate(zip(muted, self._page_buttons(page))):
-            look = self.obs.light(b) if self.obs and b.startswith("obs:") else None
+            look = p.light(b) if (p := self._plugin(b)) else None
             red |= (m or look == "red" or device_red(b, self.mutes.mask)) << i
             dark |= (look == "off") << i
         return red, dark
@@ -648,6 +653,9 @@ class _Daemon:
         elif scheme == "obs":
             if self.obs and arg != "stream":    # that one has to be held, see handle
                 self.obs.do(arg)
+        elif scheme == "discord":
+            if self.discord:
+                self.discord.do(arg)
         elif scheme in actions.SCHEMES:
             self.worker.q.put(("button", action))
         elif self.verbose:
@@ -715,6 +723,9 @@ class _Daemon:
         elif kind == "obs":                     # the window has changed obs.json
             if self.obs:
                 self.obs.reload()
+        elif kind == "discord":                 # and discord.json
+            if self.discord:
+                self.discord.reload()
         elif kind == "page" and isinstance(what, int) and self.pages:
             self.page = what % len(self.pages)
         elif kind in ("push", "set") and what in range(N_LANES):
@@ -1607,6 +1618,8 @@ def _session(cfg, tr, dbg, panel=None, live=None):
     dmn.obs.heard = _stumm.neu.set
     dmn.watch()
     dmn.obs.start()
+    dmn.discord = discord.Client(dbg.log)
+    dmn.discord.start()
     if panel:
         import panel as _panel
         _meter, levels = _LaneMeter(dmn, dbg), _panel.Levels(dbg.log)
@@ -1734,6 +1747,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
         dbg.log("STREAM200 daemon stop polls=%d telemetry=%d events=%d", n_poll, n_telem, n_ev)
         link.stop()
         dmn.obs.stop()
+        dmn.discord.stop()
         _halter.stop()
         _zuordner.stop()
         _stumm.stop()

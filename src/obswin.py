@@ -34,26 +34,49 @@ def _tell_all():
         call()
 
 
-def tell():
-    """The running software reads obs.json again."""
+def tell(what="obs"):
+    """The running software reads obs.json (or discord.json) again."""
     link = livelink.Client()
     link.poll()                                  # connects
-    link.send("obs", "changed")
+    link.send(what, "changed")
     link.close()
 
 
-class Settings(ttk.Frame):
-    """Address, port, password and one button, folded behind `toggle`; `dot` shows the state.
-    changed() is called when it was switched on or off. While the window exists it keeps `last` up to date."""
+class Fold(ttk.Frame):
+    """The state in words, and the settings of a plugin folded behind `toggle`; `dot` shows the state, too."""
 
-    def __init__(self, parent, th, row, changed, dot, toggle):
+    def __init__(self, parent, th, dot, toggle):
         super().__init__(parent)
-        self.th, self.changed, self.dot, self.toggle = th, changed, dot, toggle
-        s = obs.load()
+        self.th, self.dot, self.toggle = th, dot, toggle
         self.words = ttk.Label(self, wraplength=380, justify="left")
         self.words.pack(anchor="w")
         self.body = ttk.Frame(self)
         toggle.config(command=lambda: self.fold(self.body.winfo_manager() == "pack"))
+
+    def say(self, text, colour):
+        good, colour = colour == "ok", getattr(self.th, colour)
+        self.dot.config(foreground=colour)
+        self.words.config(text=text, foreground=self.th.muted if good else colour)
+
+    def fold(self, away):
+        if away:
+            self.body.pack_forget()
+        else:
+            for f in self.master.winfo_children():       # only one is open, else they do not fit
+                if isinstance(f, Fold) and f is not self:
+                    f.fold(True)
+            self.body.pack(anchor="w", pady=(10, 0))
+        self.toggle.config(text=T("Settings") + (" \u25be" if away else " \u25b4"))
+
+
+class Settings(Fold):
+    """Address, port, password and one button, see Fold.
+    changed() is called when it was switched on or off. While the window exists it keeps `last` up to date."""
+
+    def __init__(self, parent, th, row, changed, dot, toggle):
+        super().__init__(parent, th, dot, toggle)
+        self.changed = changed
+        s = obs.load()
         here = s["host"] in ("127.0.0.1", "localhost")
         self.host, self.port = tk.StringVar(value="" if here else s["host"]), tk.StringVar(value=str(s["port"]))
         self.password = tk.StringVar(value=s["password"])
@@ -82,13 +105,6 @@ class Settings(ttk.Frame):
         last.update(obs.NOTHING, state="asking" if self.on else "off")
         listen(self, self.show)
         self._follow()
-
-    def fold(self, away):
-        if away:
-            self.body.pack_forget()
-        else:
-            self.body.pack(anchor="w", pady=(10, 0))
-        self.toggle.config(text=T("Settings") + (" \u25be" if away else " \u25b4"))
 
     def destroy(self):
         if getattr(self, "timer", None):
@@ -138,9 +154,7 @@ class Settings(ttk.Frame):
         words = T(words)
         if state == "ok":
             words += ", " + T("scenes: %d") % len(last["scenes"])
-        colour = getattr(self.th, colour)
-        self.dot.config(foreground=colour)
-        self.words.config(text=text or words, foreground=self.th.muted if state == "ok" else colour)
+        self.say(text or words, colour)
         self.button.config(text=T("Disconnect") if self.on else T("Connect"))
 
     def fields(self):

@@ -27,7 +27,8 @@ OBS = [("obs:scene", "Scene", "monitor"), ("obs:record", "Recording", "record"),
        ("obs:source", "Source", "eye"), ("obs:filter", "Filter", "filter"), ("obs:media", "Audio file", "music"),
        ("obs:profile", "Profile", "profile"), ("obs:collection", "Collection", "pages")]
 OBS_SOURCES = [("obs:desktop", "Desktop", "volume"), ("obs:mic", "Mic/Aux", "mic"), ("obs:input", "Other", "sliders")]
-SCHEMES = [a[0] for a in ACTIONS] + ["obs"]
+DISCORD = [("discord:mute", "Mic off", "mic-mute")]
+SCHEMES = [a[0] for a in ACTIONS] + ["obs", "discord"]
 PAGES = [("next", "Next page", "arrow-right"), ("prev", "Previous page", "arrow-left")]
 PC = [("default", "Standard output"), ("mic", "Standard microphone"), ("browser", "Browser"),
       ("game", "Games (programs)")]
@@ -48,9 +49,15 @@ def split(action):
 def tile(action):
     """The field an action belongs to: a file is opened like a website, OBS has one for each action."""
     scheme, arg = split(action)
-    if scheme == "obs":
-        return "obs:" + arg.partition(":")[0]
+    if scheme in ("obs", "discord"):
+        return scheme + ":" + arg.partition(":")[0]
     return "file" if scheme == "open" and arg[:1] in "/~" else scheme
+
+
+def plugin(value):
+    """Whose fields a source or an action is among."""
+    who, colon, _ = value.partition(":")
+    return {"obs": "OBS", "discord": "Discord"}.get(who if colon else "", "Default")
 
 
 def source_tile(lane):
@@ -114,6 +121,8 @@ def suggest_action(action, apps=None, pages=(), tr=T):
         return os.path.splitext(os.path.basename(arg))[0][:16], "bell"
     if scheme == "profile":
         return arg[:16], "profile"
+    if scheme == "discord":
+        return tr("Mic off"), "mic-mute"
     if scheme == "obs":
         row = _name(tile(action), OBS) or OBS[0]
         name = arg.partition(":")[2]

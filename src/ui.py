@@ -103,6 +103,7 @@ def selftest():
     import mic
     import livelink
     import mutes
+    import discord
     import obs
     import panel
     import profiles
@@ -115,6 +116,7 @@ def selftest():
     ok = levels.selftest() and ok
     ok = mic.selftest() and ok
     ok = obs.selftest() and ok
+    ok = discord.selftest() and ok
     ok = actions.selftest() and ok
     import updates
     ok = updates.selftest() and ok

@@ -94,6 +94,7 @@ Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder
 | Webseite, Datei, Programm, Befehl | öffnen oder starten |
 | Kürzel | drückt Tasten wie eine Tastatur (braucht Zugriff auf `/dev/uinput`, unter SteamOS vorhanden) |
 | Seite, Profil | wechseln |
+| Discord | dein Mikrofon in Discord stumm schalten, siehe [Discord](#discord-auf-einer-taste) |
 | OBS | Szenen, Aufnahme, Stream, Quellen, Filter und mehr, siehe [OBS](#obs-auf-tasten-und-reglern) |
 
 Ziehen im Gerätebild tauscht zwei Regler oder zwei Tasten, auch auf eine andere Seite; mit **Strg** wird kopiert.
@@ -206,6 +207,26 @@ du in OBS etwas um, wähle es neu aus.
 Adresse und Passwort stehen in `~/.config/hercules-stream/obs.json`, nur für dich lesbar und nicht in einem Profil. Das
 Passwort steht dort im Klartext, nimm also eins, das du sonst nirgends verwendest, etwa das von OBS erzeugte. Die
 Verbindung ist nicht verschlüsselt: nur im Heimnetz verwenden.
+
+## Discord auf einer Taste
+
+**Mikro aus** schaltet dein Mikrofon in Discord selbst stumm, die anderen sehen das also auch. Discord erlaubt das nur mit
+einer eigenen App. Sie ist kostenlos und einmal angelegt:
+
+1. In der Software **Plugins** öffnen, bei Discord auf **Einstellungen** und dann **Discord-Seite öffnen** drücken.
+2. Eine Infoseite überspringen, dann **App erstellen** drücken. Der Name ist egal.
+3. Links **OAuth2** wählen, **Public Client** einschalten, unter **Redirects** nur `http://127.0.0.1` eintragen und
+   unten speichern.
+4. Die **Anwendungs-ID** (auch „Client ID“) von dort in die Software kopieren und **Verbinden** drücken.
+5. In Discord erscheint eine Nachfrage: **Autorisieren**.
+
+Danach unter **Gerät → Tasten** bei **Aktionen von: Discord** das Feld **Mikro aus** auf eine Taste ziehen. Die Taste ist rot,
+solange du in Discord stumm bist, und folgt auch, wenn du es dort umstellst.
+
+**Achtung:** Endet die Software, nimmt Discord die Stummschaltung zurück und dein Mikrofon ist dort wieder offen.
+
+Die Erlaubnis steht in `~/.config/hercules-stream/discord.json`, nur für dich lesbar und nicht in einem Profil. **Trennen**
+löscht sie dort.
 
 ## Wenn etwas nicht klappt
 

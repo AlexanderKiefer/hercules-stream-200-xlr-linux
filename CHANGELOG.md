@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
+## [Unreleased]
+
+### Added
+- **Discord on a button:** mute and unmute your microphone in Discord itself, so that the others see it, too. The button
+  follows Discord and is red while you are muted. It needs an application of your own at Discord, set it up under **Plugins**.
+
 ## [1.7.0] - 2026-12-30
 
 ### Added

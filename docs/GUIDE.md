@@ -94,6 +94,7 @@ The software starts at login only if you switch that on under **Settings** or in
 | Website, File, Program, Command | open or start |
 | Shortcut | presses keys like a keyboard (needs access to `/dev/uinput`, SteamOS has it) |
 | Page, Profile | change |
+| Discord | mute your microphone in Discord, see [Discord](#discord-on-a-button) |
 | OBS | scenes, recording, stream, sources, filters and more, see [OBS](#obs-on-buttons-and-knobs) |
 
 **Knobs / Buttons** at the top shows the fields for one or the other. Drag in the picture to swap two knobs or two buttons, also onto another page; with **Ctrl** it is copied. Sources
@@ -205,6 +206,26 @@ rename something in OBS, choose it again.
 Address and password are in `~/.config/hercules-stream/obs.json`, readable only by you and not part of a profile. The
 password is stored as it is, so use one you use nowhere else, like the one OBS makes. The connection is not encrypted:
 use it only at home.
+
+## Discord on a button
+
+**Mic off** mutes your microphone in Discord itself, so the others see it, too. Discord allows this only with an application
+of your own. It is free and made once:
+
+1. In the software open **Plugins**, press **Settings** beside Discord and then **Open the page of Discord**.
+2. Press **New Application** there, any name will do.
+3. Choose **OAuth2** on the left, switch on **Public Client**, add only `http://127.0.0.1` under **Redirects** and
+   save at the bottom.
+4. Copy the **Client ID** from there into the software and press **Connect**.
+5. Discord asks you: press **Authorize**.
+
+Then drag **Mic off** under **Device → Buttons**, **Actions from: Discord**, onto a button. The button is red while you are
+muted in Discord, and follows when you change it there.
+
+**Careful:** when the software ends, Discord undoes the mute and your microphone is open there again.
+
+The permission is in `~/.config/hercules-stream/discord.json`, readable only by you and not part of a profile. **Disconnect**
+deletes it there.
 
 ## If something does not work
 

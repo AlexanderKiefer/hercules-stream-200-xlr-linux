@@ -189,7 +189,7 @@ class Panel:
                                for i, g in ((icon, (255,) * 3), (dimmed(icon), (MUTED_GREY,) * 3))))
         buttons = {}
         for pos, action in enumerate(_four(pg.get("buttons"))):
-            if str(action).startswith("obs:"):
+            if str(action).startswith(("obs:", "discord:")):
                 icon, mask, at = r.icon_rgba(rows[1][0][pos]), r.label_mask(rows[1][1][pos]), rows[1][2] + pos
                 buttons[pos] = {k: [(icon_bytes(coloured(icon, k)), at), (label_bytes(mask, ink(k)), at)]
                                 for k in ("", *LOOKS)}

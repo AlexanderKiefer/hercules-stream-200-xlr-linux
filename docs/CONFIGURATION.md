@@ -18,7 +18,7 @@ Polish. All but English and German still need a check by native speakers, see [l
   to fill and cut at the edges; PNG, JPG, WebP, BMP or GIF, shown with 256 colours.
 - `buttons`: `mute:<lane>`, `page:next|prev|<n>`, `cmd:<shell>`, `obs:scene:<name>`, `obs:record`, `obs:stream`,
   `obs:source:<scene>/<source>`, `obs:filter:<source>/<filter>` (in these two `/` in a name is `%2F` and `%` is `%25`),
-  `obs:media:<source>`, `obs:profile:<name>`, `obs:collection:<name>`, `none`.
+  `obs:media:<source>`, `obs:profile:<name>`, `obs:collection:<name>`, `discord:mute`, `none`.
 - `[stream200] routes`: which programs move to which track.
 
 `python3 src/audio.py list` shows the names of the programs that are playing. Once you edit the file,

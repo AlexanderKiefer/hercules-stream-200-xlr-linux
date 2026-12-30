@@ -48,6 +48,8 @@ import panel                                                # noqa: E402
 import themes                                               # noqa: E402
 import compact                                              # noqa: E402
 import deviceview                                          # noqa: E402
+import discord                                             # noqa: E402
+import discordwin                                          # noqa: E402
 import obs                                                 # noqa: E402
 import obswin                                              # noqa: E402
 from deviceview import DeviceView, Dropdown, Help, Picker, Tiles                   # noqa: E402
@@ -672,28 +674,29 @@ class ConfigUI:
         """Connections to other programs."""
         f = ttk.Frame(self.nb, padding=8)
         self.nb.add(f, text=T("Plugins"))
-        self._heading(f, T("Plugins"), T("Connections to other programs. Then choose OBS as the action of a button.")).pack(
+        self._heading(f, T("Plugins"), T("Connections to other programs. Then choose their actions for the buttons.")).pack(
             anchor="w", pady=(0, 12))
         for icon, name, what in (("record", "OBS", "Scenes, recording and stream"),
-                                 ("voice", "Discord", "Mute and deafen")):
+                                 ("voice", "Discord", "Mute your microphone there")):
             row = ttk.Frame(f)
             row.pack(anchor="w", pady=(0, 6))
             pic = self._icons.setdefault("plugin:" + icon, ImageTk.PhotoImage(
                 self._tile_picture(icon), master=self.root))
             ttk.Label(row, image=pic).pack(side="left", padx=(0, 12))
-            if name == "OBS":
-                fold = ttk.Button(row)
-                fold.pack(side="right", padx=(16, 0))
+            fold = ttk.Button(row)
+            fold.pack(side="right", padx=(16, 0))
             head = ttk.Frame(row)
             head.pack(anchor="w")
             ttk.Label(head, text=name, font=self.th.font(11, "bold")).pack(side="left")
             dot = ttk.Label(head, text="●", font=self.th.font(14), foreground=self.th.muted)      # grey: not set up
             dot.pack(side="left", padx=(8, 0))
-            ttk.Label(row, text=T(what) if name == "OBS" else "%s – %s" % (T(what), T("planned")),
-                      foreground=self.th.muted).pack(anchor="w")
+            ttk.Label(row, text=T(what), foreground=self.th.muted).pack(anchor="w")
             if name == "OBS":
                 self.obs = obswin.Settings(f, self.th, self._row, self._new_plugins, dot, fold)
                 self.obs.pack(anchor="w", pady=(0, 24))
+            else:
+                self.discord = discordwin.Settings(f, self.th, self._row, self._new_plugins, dot, fold, self._open_url)
+                self.discord.pack(anchor="w")
 
     def _tile_picture(self, icon):
         im = self.rend.icon_rgba(icon).resize((28, 28), Image.LANCZOS)
@@ -791,7 +794,7 @@ class ConfigUI:
                 v[key][i].set("")
         if to in v["places"]:
             v["places"].pop(to).destroy()
-        self.group = "OBS" if value[:4] == "obs:" else "Default"       # the empty place shows the fields it came from
+        self.group = choices.plugin(value)       # the empty place shows the fields it came from
         self.choose_place(to)
         tiles = v["places"][to].tiles
         tiles.choose(value)
@@ -1007,7 +1010,7 @@ class ConfigUI:
 
         def home():                              # an empty place keeps the choice, to go on with it
             now = chosen()
-            now = getattr(self, "group", "Default") if now == empty else "OBS" if now[:4] == "obs:" else "Default"
+            now = getattr(self, "group", "Default") if now == empty else choices.plugin(now)
             return now if now in tables else "Default"
 
         def again():
@@ -1076,6 +1079,8 @@ class ConfigUI:
             if scheme.startswith("obs:"):                  # a scene without a name is no action yet
                 kind = scheme[4:]
                 scheme, arg = "obs", kind if kind in ("record", "stream") else arg and kind + ":" + arg
+            elif scheme == "discord:mute":
+                scheme, arg = "discord", "mute"
             old, new = var.get(), compose_action(scheme, arg)
             var.set(new)
             if follow:
@@ -1204,6 +1209,7 @@ class ConfigUI:
                 "app": ("Which program?", lambda p: self._choice(p, arg, put, list(self._apps.items()))),
                 "page": ("Which page?", lambda p: self._choice(p, arg, put, pages)),
                 "profile": ("Which profile?", lambda p: self._choice(p, arg, put, [(n, n) for n in profiles.names()])),
+                "discord:mute": ("Mute or unmute yourself in Discord", lambda p: discordwin.note(p, self)),
                 "obs:scene": ("Which scene?", lambda p: obswin.one_field(p, self, name, put, "scenes")),
                 "obs:source": ("Show or hide which source?", lambda p: obswin.two_field(p, self, name, put, "items"),
                                "First the scene or the group, then the source in it."),
@@ -1230,6 +1236,8 @@ class ConfigUI:
         groups = {"Default": choices.ACTIONS}
         if obs.load()["on"] or choices.tile(var.get())[:4] == "obs:":
             groups["OBS"] = choices.OBS
+        if discord.load()["on"] or choices.tile(var.get())[:8] == "discord:":
+            groups["Discord"] = choices.DISCORD
 
         tiles = self._grouped(f, "Actions from", groups, lambda: choices.tile(var.get()), "none", pick, "button")
         box = tiles.box = self._detail(f, 166)

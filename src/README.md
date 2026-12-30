@@ -12,6 +12,8 @@ and runtime: [../docs/RUNTIME.md](../docs/RUNTIME.md).
 | `micwin.py` | Its page in the editor. |
 | `obs.py` | Connection to OBS (obs-websocket): scenes, recording, stream, sources, filters, media, volumes, `obs.json`. |
 | `obswin.py` | Its settings in the editor. |
+| `discord.py` | Connection to Discord (local RPC): sign-in, muting yourself, `discord.json`. |
+| `discordwin.py` | Its settings in the editor. |
 | `audio.py` | `pactl` backend: streams, volume, mute, button actions. |
 | `panel.py` | Draws the display: background, icons, labels, bar colours. |
 | `mutes.py` | Mute switches and button LEDs inside the device. |
