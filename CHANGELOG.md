@@ -11,6 +11,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The device levels are remembered.** The Stream 200 XLR forgets them without power, so every start of the PC began
+  with the factory levels. The software now saves the levels of all tracks for both mixes and puts them back after the
+  device was switched on. Mutes are not touched.
+- **Compact view** of the streamer mode, lying or upright: icon, knob and button only. The ring of a knob is its volume, the
+  two halves inside are the live levels for Creator and Audience. The new symbol beside the padlock changes the view, the
+  next start opens the last one. It can show several pages at once, see Settings.
+- **Start at login** is now in the settings too, not only in the tray menu.
+
+### Removed
+- The Retro theme and the old window with tables. Who had it gets Night.
+
 ## [1.4.0] - 2026-12-26
 
 ### Added

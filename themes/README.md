@@ -4,7 +4,7 @@ One file per theme. Your own ones go to `~/.config/hercules-stream/themes/`, for
 
 ```toml
 name = "Forest"
-shape = "round"            # round, square, pixel or classic (the plain tables of "Retro")
+shape = "round"            # round, square or pixel
 radius = 8                 # only for round: 0 to 13
 background = "topo"        # matching display background: a name from backgrounds/
 

@@ -549,6 +549,15 @@ class _Daemon:
         self.mix = 0                        # selected at the device: 0 creator, 1 audience
         self.head = 0                       # headphone dial, percent
 
+    def shown(self, page, muted, buttons, marks):
+        """What a window shows of a page that is not on the device: as livelink.Server.state."""
+        tracks = lane_tracks(self._lanes(page))
+        return {"vol": [[self.levels[0][t], self.levels[1][t]] if t < TRACK_HOST else None if v is None else [v]
+                        for t, v in zip(tracks, marks)],
+                "muted": [3 if m else self.mutes.lane(t) if t < TRACK_HOST else 0 for m, t in zip(muted, tracks)],
+                "red": sum(1 << i for i, (m, b) in enumerate(zip(buttons, self._page_buttons(page)))
+                           if m or device_red(b, self.mutes.mask))}
+
     def configure(self, cfg, page=0):
         """Use this configuration from now on. Other threads read page and pages at any time, so
         the page number is valid at every step."""
@@ -558,15 +567,16 @@ class _Daemon:
         self.step = int(cfg.get("settings", {}).get("volume_step", 1))
         self.cm = ControlMap.from_config(cfg)
 
-    def _lanes(self):
-        if not self.pages:
-            return [""] * N_LANES
-        return (self.pages[self.page].get("lanes", []) + [""] * N_LANES)[:N_LANES]
+    def _of(self, key, page):
+        pages, page = self.pages, self.page if page is None else page
+        return ((pages[page].get(key, []) if 0 <= page < len(pages) else []) + [""] * N_LANES)[:N_LANES]
 
-    def _page_buttons(self):
-        if not self.pages:
-            return [""] * N_LANES
-        return (self.pages[self.page].get("buttons", []) + [""] * N_LANES)[:N_LANES]
+    def _lanes(self, page=None):
+        """Of the page on the device, or of another one that a window shows."""
+        return self._of("lanes", page)
+
+    def _page_buttons(self, page=None):
+        return self._of("buttons", page)
 
     def _action(self, action):
         """Run the action of a button; the ones besides mute, page, vol and profile are in actions.py."""
@@ -645,19 +655,22 @@ class _Daemon:
     def remote(self, msg):
         """A click in the locked editor window. The device does some things by itself when its own
         controls are used; those are done here. ["push", knob, mixes]: 1 creator, 2 audience, 3 both;
-        ["set", knob, [creator, audience] or [program]] in percent, None = leave it."""
-        kind, what, val = (list(msg) + [None])[:3]
+        ["set", knob, [creator, audience] or [program]] in percent, None = leave it. A page number
+        after that: the knob or button of this page, whatever the device shows."""
+        kind, what, val, page = (list(msg) + [None] * 3)[:4]
+        if page is not None and (type(page) is not int or not 0 <= page < len(self.pages)):
+            return
         if kind == "button" and what in (*ACTION_BTNS, "mute", "page", "link", "creator"):
             if val in ("press", "release"):
-                self.handle((kind, what, val))
+                self.handle((kind, what, val), page)
         elif kind == "page" and isinstance(what, int) and self.pages:
             self.page = what % len(self.pages)
         elif kind in ("push", "set") and what in range(N_LANES):
-            lane = self._lanes()[what]
+            lane = self._lanes(page)[what]
             track = HW_TRACKS.get(hw_track(lane))
             if kind == "push":
                 if track is None:
-                    self.handle(("button", LANE_PUSHES[what], "press"))
+                    self.handle(("button", LANE_PUSHES[what], "press"), page)
                 elif self.mutes and val in (1, 2, 3):
                     self.mutes.toggle(sum(1 << track + 8 * m for m in (0, 1) if val >> m & 1))
             elif isinstance(val, list) and all(v is None or isinstance(v, int) and 0 <= v <= 100 for v in val):
@@ -667,22 +680,23 @@ class _Daemon:
                 elif self.mutes and len(val) == 2:
                     self.mutes.level(track, *val)
 
-    def handle(self, ev):
+    def handle(self, ev, page=None):
         kind, name, val = ev
         if kind == "button":
+            key = name if page is None else (name, page)
             if val != "press":
-                self.release(name)
+                self.release(key)
                 return                          # everything else acts on the press edge only
-            action = (self._page_buttons()[ACTION_BTNS.index(name)] if name in ACTION_BTNS
+            action = (self._page_buttons(page)[ACTION_BTNS.index(name)] if name in ACTION_BTNS
                       else self.cm.actions.get(name) or "")
             if action.startswith("hold:"):
-                self.held[name] = action[5:], self.mutes.mask if self.mutes else 0
+                self.held[key] = action[5:], self.mutes.mask if self.mutes else 0
             if name in LANE_PUSHES:             # dial push -> mute that lane
-                lane = self._lanes()[LANE_PUSHES.index(name)]
+                lane = self._lanes(page)[LANE_PUSHES.index(name)]
                 if lane and not is_hw(lane):
                     self.worker.q.put(("mute", lane))
             elif name in ACTION_BTNS:           # action button -> this page's button action
-                self._action(self._page_buttons()[ACTION_BTNS.index(name)])
+                self._action(action)
             elif name in self.cm.actions:       # right-side global button -> its [stream200] action
                 self._action(self.cm.actions[name])
         elif kind == "dial":                    # endless encoder -> RELATIVE volume change
@@ -1142,6 +1156,7 @@ class _StummWaechter(_th.Thread):
         super().__init__(daemon=True)
         self.dmn, self.dbg = dmn, dbg
         self.stand = None
+        self.pages, self.more = (), {}      # further pages of a window -> (lanes, buttons, marks)
         self.marks = [None] * N_LANES       # volume 0..100 of the lanes the device does not mix
         self.mikro = None
         self.neu = _th.Event()
@@ -1149,18 +1164,24 @@ class _StummWaechter(_th.Thread):
         self.proc = None
 
     def lesen(self):
-        page, lanes = self.dmn.page, list(self.dmn._lanes())
-        lanes += [b[5:] if b[:5] in ("mute:", "hold:") and b[5:] != "all" and not device_bits(b[5:]) else ""
-                  for b in self.dmn._page_buttons()]
-        snap = audio.audio_snapshot() if any(m and not is_hw(m) for m in lanes) else None
-        z = {m: hw_state(m) if is_hw(m) else audio.lane_state(m, snap) for m in set(lanes) if m}
-        vol = z
-        z = tuple(bool((z.get(m) or {}).get("muted")) for m in lanes)
+        page, more = self.dmn.page, self.pages
+        want = {p: self.dmn._lanes(p) + [
+            b[5:] if b[:5] in ("mute:", "hold:") and b[5:] != "all" and not device_bits(b[5:]) else ""
+            for b in self.dmn._page_buttons(p)] for p in {page, *more}}
+        every = {m for lanes in want.values() for m in lanes if m}
+        snap = audio.audio_snapshot() if any(not is_hw(m) for m in every) else None
+        z = {m: hw_state(m) if is_hw(m) else audio.lane_state(m, snap) for m in every}
+
+        def of(lanes):
+            muted = tuple(bool((z.get(m) or {}).get("muted")) for m in lanes)
+            return muted[:N_LANES], muted[N_LANES:], [
+                None if not m or is_hw(m) else max(0, min(100, int((z.get(m) or {}).get("pct") or 0)))
+                for m in lanes[:N_LANES]]
+        lanes, buttons, marks = of(want[page])
         self.mikro = hw_state("hw:mic")["muted"]
-        self.marks = [None if not m or is_hw(m) else
-                      max(0, min(100, int((vol.get(m) or {}).get("pct") or 0)))
-                      for m in lanes[:N_LANES]]
-        self.stand = (page, z[:N_LANES], z[N_LANES:])
+        self.marks = marks
+        self.stand = (page, lanes, buttons)
+        self.more = {p: of(want[p]) for p in more}
 
     def _hoeren(self):
         try:
@@ -1200,10 +1221,10 @@ class _LaneMeter(_th.Thread):
     """Measures the lanes the device does not mix (programs, default output) for the display.
     Only reads audio. `values()` never blocks; pactl and parec are handled in this thread."""
 
-    def __init__(self, dmn, dbg, every=False):
-        """every = the tracks of the device too, for the editor window."""
+    def __init__(self, dmn, dbg, every=False, page=None):
+        """every = the tracks of the device too, for the editor window. page = always this one."""
         super().__init__(daemon=True)
-        self.dmn, self.dbg, self.every = dmn, dbg, every
+        self.dmn, self.dbg, self.every, self.page = dmn, dbg, every, page
         self.meter = _Pegelmesser()
         self.lanes = None
         self.neu = _th.Event()
@@ -1225,7 +1246,7 @@ class _LaneMeter(_th.Thread):
 
     def peaks(self):
         """Peak 0..1 per knob, None = nothing to measure."""
-        if list(self.dmn._lanes()) != self.lanes:
+        if list(self.dmn._lanes(self.page)) != self.lanes:
             self.neu.set()                    # another page
             return [None] * N_LANES
         return [self.meter.wert(i) for i in range(N_LANES)]
@@ -1233,7 +1254,7 @@ class _LaneMeter(_th.Thread):
     def run(self):
         while not self.ende.is_set():
             self.neu.clear()
-            lanes = list(self.dmn._lanes())
+            lanes = list(self.dmn._lanes(self.page))
             try:
                 self.meter.setzen(["" if is_hw(m) and not self.every else m for m in lanes])
                 self.lanes = lanes
@@ -1245,6 +1266,30 @@ class _LaneMeter(_th.Thread):
     def stop(self):
         self.ende.set()
         self.neu.set()
+
+
+class _WindowMeter:
+    """Measures the page on the device and the further ones a window shows (livelink.Server)."""
+
+    def __init__(self, dmn, dbg, pages):
+        self.dmn, self.pages, self.meters = dmn, pages, {}
+        self.new = lambda page: _LaneMeter(dmn, dbg, every=True, page=page)
+
+    def peaks(self, page):
+        if page is None:                      # once per message: end what is no longer shown
+            for p in set(self.meters) - {None, *self.pages()} | {self.dmn.page} & set(self.meters):
+                self.meters.pop(p).stop()
+        elif page == self.dmn.page:
+            page = None
+        if page not in self.meters:
+            self.meters[page] = self.new(page)
+            self.meters[page].start()
+        return self.meters[page].peaks()
+
+    def stop(self):
+        for m in self.meters.values():
+            m.stop()
+        self.meters = {}
 
 
 def _publish(path, state):
@@ -1484,16 +1529,15 @@ def _session(cfg, tr, dbg, panel=None, live=None):
     muted = OPEN_LANES = (0,) * N_LANES         # drawn as muted, per knob as in Mutes.lane
     import mutes as _mutes
     dmn.mutes = _mutes.Mutes(dbg.log)
+    import levels as _levels
+    import usbdev
+    _memory = _levels.Memory(dmn.mutes, usbdev.connected_seconds(getattr(tr, "dev", None)), dbg.log)
     _stumm = _StummWaechter(dmn, dbg)
     _stumm.start()
     _meter = levels = None
     import livelink
 
-    def _measure():
-        m = _LaneMeter(dmn, dbg, every=True)
-        m.start()
-        return m
-    link = livelink.Server(_measure, dbg.log)
+    link = livelink.Server(lambda: _WindowMeter(dmn, dbg, lambda: link.pages), dbg.log)
     link.start()
     red = 0
     if panel:
@@ -1554,8 +1598,12 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                     dmn.remote(link.q.get_nowait())
                 except Exception as e:
                     dbg.log("LINK click ignored: %r", e)
+            if link.pages != _stumm.pages:
+                _stumm.pages = link.pages
+                _stumm.neu.set()
             if link.wanted and n_telem and dmn.levels and st and st[0] == shown == dmn.page:
                 link.state = {
+                    "more": {p: dmn.shown(p, *m) for p, m in _stumm.more.items() if p < len(dmn.pages)},
                     "page": dmn.page, "pages": len(dmn.pages), "mix": dmn.mix, "head": dmn.head,
                     "all": dmn.mutes.mask == _mutes.ALL, "red": red, "muted": list(muted),
                     "vol": [[dmn.levels[0][t], dmn.levels[1][t]] if t < TRACK_HOST else
@@ -1585,6 +1633,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                 if lv != dmn.levels:
                     dbg("LEVELS creator=%s audience=%s", lv[0], lv[1])
                     dmn.levels = lv
+                _memory.follow(lv)
                 for ev in decode_events(frame, state):
                     n_ev += 1
                     dbg("EVENT %s", ev)

@@ -1,0 +1,227 @@
+"""compact.py — the streamer mode as a small bar: per knob its icon, the knob and the button, then Creator,
+Audience and the speaker button. Lying or upright, with one page or several at once.
+
+The clicks work as in the large picture (deviceview.DeviceView). A knob or button here is numbered through all
+pages shown: page in the bar * 4 + number.
+"""
+from functools import lru_cache
+
+from PIL import Image, ImageDraw, ImageTk
+
+import deviceview as D
+import panel
+from i18n import T
+from themes import mix
+
+EDGE, STEP, BETWEEN = 10, 62, 14                 # margin, one knob, extra room between two pages
+RING, SCALE_R, INNER = 27, 14.5, 19              # volume, level, the disc it is on
+#           icon, knob, button (middle), half button (along, across), thickness of the bar
+LYING = (24, 70, 121, (25, 15), 146)
+UPRIGHT = (26, 74, 134, (24, 17), 168)
+
+
+def ring(th, percent, muted):
+    """The knob: its ring fills up with the volume."""
+    p, ground = D._Pen(th, (60, 60), th.device), mix(th.device, "#ffffff", .16)
+    p.disc(30, 30, RING - 4, mix(th.device, "#ffffff", .07))
+    p.arc(30, 30, RING, 135, 405, ground, 4)
+    if percent:
+        p.arc(30, 30, RING, 135, 135 + 2.7 * percent, D.OFF if muted else th.accent, 4)
+    p.disc(30, 30, INNER, mix(th.device, "#ffffff", .12))
+    return p.done()
+
+
+def half(th, right, level, colour):
+    """Half a circle in the knob that fills from the bottom: left creator, right audience. level 0..20"""
+    n = 2 * INNER
+    p = D._Pen(th, (n, n), mix(th.device, "#ffffff", .12))
+    a, b = (-80, 80) if right else (100, 260)
+    p.arc(INNER, INNER, SCALE_R + 3, a, b, mix(th.device, "#ffffff", .24), 7)
+    if level:
+        p.arc(INNER, INNER, SCALE_R + 3, *((b - 8 * level, b) if right else (a, a + 8 * level)), colour, 7)
+    im, mask = p.done(), Image.new("L", (n * 4, n * 4), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, n * 4 - 1, n * 4 - 1), fill=255)
+    im.putalpha(mask.resize((n, n), Image.LANCZOS))
+    return im.crop((INNER, 0, n, n) if right else (0, 0, INNER, n))
+
+
+class CompactView(D.DeviceView):
+    BAR_END = -1                                 # no page bar to scroll
+
+    def __init__(self, parent, th, icon, upright):
+        """icon(name) -> RGBA picture of 32 x 32 or more"""
+        super().__init__(parent, th, *[None] * 5)
+        self.upright, self.icon, self.pages, self.dims = upright, icon, [], (1, 1)
+        self.hint = None                         # shows a text beside the pointer, see _over
+        photo = lambda im: ImageTk.PhotoImage(im, master=self)
+        self.ring = lru_cache(maxsize=256)(lambda *a: photo(ring(th, *a)))
+        self.half = lru_cache(maxsize=1024)(lambda *a: photo(half(th, *a)))
+        self.small_phones = photo(D.phones(th).resize((16, 16), Image.LANCZOS))
+        self.picture = lru_cache(maxsize=256)(self._picture)
+
+    def _picture(self, name, grey):
+        im = self.icon(name)
+        im = im.resize((28, 28), Image.LANCZOS)
+        return ImageTk.PhotoImage(panel.dimmed(im) if grey else im, master=self)
+
+    def wrap(self, send):
+        """The numbers of this view -> the number on the page and the page."""
+        def go(kind, what, *more):
+            if kind == "button" and what.startswith("act"):
+                n = int(what[3:]) - 1
+                return send(kind, "act%d" % (n % 4 + 1), *more, self.pages[n // 4][0])
+            if kind in ("push", "set"):
+                return send(kind, what % 4, *more, self.pages[what // 4][0])
+            return send(kind, what, *more)
+        return go
+
+    # ---- where things are
+
+    def _xy(self, along, across):
+        return (across, along) if self.upright else (along, across)
+
+    def _along(self, n):
+        return EDGE + n // 4 * (4 * STEP + BETWEEN) + n % 4 * STEP + STEP // 2
+
+    def _box(self, n):
+        """The button below knob n."""
+        _, _, across, (a, b), _ = UPRIGHT if self.upright else LYING
+        x, y = self._xy(self._along(n), across)
+        return x - a, y - b, x + a, y + b
+
+    def _places(self):
+        """What comes after the knobs: {name: box}, and the size of the bar."""
+        e = EDGE + len(self.pages) * (4 * STEP + BETWEEN)
+        if self.upright:
+            return {"creator": (12, e, 81, e + 48), "audience": (87, e, 156, e + 48), "mute": (12, e + 54, 105, e + 96),
+                    "lock": (108, e + 60, 134, e + 90), "form": (134, e + 60, 160, e + 90)}, (168, e + 106)
+        return {"creator": (e, 12, e + 48, 70), "audience": (e, 76, e + 48, 134), "mute": (e + 54, 12, e + 106, 98),
+                "lock": (e + 54, 106, e + 80, 134), "form": (e + 80, 106, e + 106, 134)}, (e + 116, 146)
+
+    def _at(self, x, y):
+        for name, (x0, y0, x1, y1) in self._places()[0].items() if self.pages else ():
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return (name, 0) if name in ("lock", "form") else ("side", "mute" if name == "mute" else "creator")
+        knob = (UPRIGHT if self.upright else LYING)[1]
+        for n in range(4 * len(self.pages)):
+            a, b = self._xy(self._along(n), knob)
+            if (x - a) ** 2 + (y - b) ** 2 <= (RING + 3) ** 2:
+                return "knob", n
+            x0, y0, x1, y1 = self._box(n)
+            if x0 <= x <= x1 and y0 <= y <= y1:
+                return "button", n
+        return None
+
+    def _audience(self, e):
+        x0, y0, x1, y1 = self._places()[0]["audience"]
+        return x0 <= e.x <= x1 and y0 <= e.y <= y1
+
+    # ---- texts are only shown beside the pointer
+
+    def _over(self, hit, e=None):
+        text = ""
+        if hit:
+            kind, n = hit
+            if kind in ("knob", "button"):
+                page = self.pages[n // 4][1]
+                text = (page["labels"][n % 4] or page["lanes"][n % 4] if kind == "knob" else page["button_labels"][n % 4])
+            elif kind == "side":
+                text = T("Mute everything") if n == "mute" else "Audience" if e and self._audience(e) else "Creator"
+            else:
+                text = T("Back to the settings") if kind == "lock" else T("Other view: large, lying, upright")
+        if (hit, text) != self.over:
+            self.over = hit, text
+            if self.hint:
+                self.hint(self.text or text)
+
+    def _line(self):
+        self.itemconfigure("gone", state="normal" if self.text else "hidden")
+
+    # ---- drawing
+
+    def show(self, pages):
+        """pages = [(number, page)], in this order"""
+        th, self.pages = self.th, pages
+        places, self.dims = self._places()
+        w, h = self.dims
+        self.now = (self.now + [None] * 4 * len(pages))[:4 * len(pages)]
+        self.set = {k: v for k, v in self.set.items() if k < len(self.now)}
+        p = D._Pen(th, (w, h), th.window)
+        edge, face, ink = mix(th.device, "#ffffff", .16), mix(th.device, "#ffffff", .07), "#d8d8e0"
+        p.box((2, 2, w - 2, h - 2), 14, th.device, mix(th.window, th.text, .22), 1.5)
+        for s in range(1, len(pages) + 1):       # a line after each page
+            a = EDGE + s * (4 * STEP + BETWEEN) - BETWEEN / 2 - 1
+            p.line([self._xy(a, 14), self._xy(a, (w if self.upright else h) - 14)], edge, 1.5)
+        for n in range(4 * len(pages)):
+            used = pages[n // 4][1]["buttons"][n % 4] not in ("", "none")
+            p.box(self._box(n), 7, face if used else th.device, edge if used else face, 1.5)
+        for name in ("creator", "audience", "mute"):
+            p.box(places[name], 9, face, edge, 1.5)
+        mid = lambda name: ((places[name][0] + places[name][2]) / 2, (places[name][1] + places[name][3]) / 2)
+        up, side = (9, 6) if self.upright else (17, 0)       # room for the headphones
+        x, y = mid("creator")
+        D.one_person(p, x - side, y - up, ink)
+        x, y = mid("audience")
+        D.group(p, x - side, y - up, ink, face)
+        D.speaker(p, *mid("mute"), ink, th.accent)
+        D.padlock(p, *mid("lock"), th.accent)
+        D.shapes(p, *mid("form"), ink)
+        self.image = ImageTk.PhotoImage(p.done(), master=self)
+        self.configure(width=w, height=h, background=th.window)
+        self.delete("all")
+        self.create_image(0, 0, anchor="nw", image=self.image)
+        x0, y0, x1, y1 = places["lock"]
+        self.create_oval(x1 - 7, y0, x1 + 1, y0 + 8, fill=th.bad, outline="", tags="gone")
+        self._line()
+
+    def live(self, state, _=None):
+        self.delete("live")
+        self.last = state, None
+        s = state or {"mix": None, "all": False, "page": None}
+        if s["mix"] != self.heard:
+            self.heard = self.mix = s["mix"]
+        icon, knob, *_ = UPRIGHT if self.upright else LYING
+        put = lambda xy, im, **kw: self.create_image(*xy, image=im, tags="live", **kw)
+        for n in range(4 * len(self.pages)):
+            number, page = self.pages[n // 4]
+            c, at = n % 4, self._along(n)
+            here = s if number == s["page"] else (s.get("more") or {}).get(str(number)) or {}
+            vol, off = (here.get("vol") or [None] * 4)[c], (here.get("muted") or [0] * 4)[c]
+            bars, red = (here.get("bars") or [None] * 4)[c], (here.get("red") or 0) >> c & 1
+            lane = page["lanes"][c].strip()
+            self.now[n] = vol
+            if lane:
+                mine = 1 if vol and len(vol) > 1 and self.mix else 0
+                turned = self._turned(n, vol)
+                vol = turned or vol
+                x, y = self._xy(at, knob)
+                put((x, y), self.ring(vol[mine] if vol else 0, bool(off == 3 or off >> mine & 1)))
+                if turned:
+                    self.create_text(x, y, text=str(vol[mine]), fill="#ffffff", font=self.th.font(11, "bold"),
+                                     tags=("live", "value"))
+                else:
+                    colour = D.colour_of(page["colors"][c])
+                    for k in (0, 1):             # a program has one level, it is on both sides
+                        v = bars[min(k, len(bars) - 1)] if bars else 0
+                        put((x, y), self.half(bool(k), 20 if off == 3 or len(vol or ()) > 1 and off >> k & 1 else round(v / 5),
+                                              D.OFF if off == 3 or len(vol or ()) > 1 and off >> k & 1 else colour),
+                            anchor="w" if k else "e")
+                if page["icons"][c]:
+                    put(self._xy(at, icon), self.picture(page["icons"][c], off == 3))
+            if page["buttons"][c] not in ("", "none"):
+                x0, y0, x1, y1 = self._box(n)
+                x, y = (x0 + x1) / 2, (y0 + y1) / 2
+                if page["button_icons"][c]:
+                    put((x, y), self.picture(page["button_icons"][c], False))
+                else:
+                    self.create_text(x, y, text=str(c + 1), font=self.th.font(11, "bold"), fill="#d8d8e0", tags="live")
+                if red:
+                    self._mark((x0, y0, x1, y1), D.RED, 7)
+        places = self._places()[0]
+        if self.heard is not None:
+            x0, y0, x1, y1 = places[("creator", "audience")[self.heard]]
+            put((x1 - 12, y0 + 12) if self.upright else ((x0 + x1) / 2, y1 - 11), self.small_phones)
+        if self.mix is not None:
+            self._mark(places[("creator", "audience")[self.mix]], self.th.accent)
+        if s["all"]:
+            self._mark(places["mute"], D.RED)

@@ -17,6 +17,7 @@ This prototype does not touch the running daemon — it only reads/writes the TO
 Saving rewrites the file from values (drops comments). Profiles: see profiles.py.
 """
 import argparse
+import json
 import os
 import signal
 import subprocess
@@ -45,6 +46,7 @@ from i18n import T                                          # noqa: E402
 from render import Renderer, parse_rgb                       # noqa: E402
 import panel                                                # noqa: E402
 import themes                                               # noqa: E402
+import compact                                              # noqa: E402
 import deviceview                                          # noqa: E402
 from deviceview import DeviceView, Dropdown, Help, Picker, Tiles                   # noqa: E402
 import profiles                                             # noqa: E402
@@ -54,7 +56,6 @@ from paths import config_path, default_config                               # no
 
 PANEL_W, PANEL_H = 480, 272
 DRAW = 4                                                   # drawn larger, then reduced smoothly
-SCALE = 1.3                                                # preview zoom
 COLW = PANEL_W // 4
 PROJECT_URL = "https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux"
 ORIGINAL_URL = "https://github.com/cont1nuity/hercules-stream-linux"
@@ -63,7 +64,6 @@ COLOR_NAMES = ["red", "orange", "amber", "yellow", "lime", "green", "teal", "cya
                "blue", "purple", "violet", "magenta", "pink", "discord", "white", "grey"]
 SPECIAL_MATCHES = ["hw:mic", "hw:system", "hw:chat", "hw:game", "hw:music", "hw:aux", "hw:linein", "hw:optical",
                    "default", "master", "mic", "browser", "game"]
-PAGE_ARGS = ["next", "prev", "1", "2", "3", "4"]
 ACTION_SCHEMES = [a[0] for a in choices.ACTIONS]
 
 # The 200 XLR's MAIN area (4 dials + 4 action buttons) is configured per page in the page tabs,
@@ -79,27 +79,9 @@ S200_DIALS = [("headset", "Headset")]
 # preview: sample (level, volume) per knob
 DEMO = [(0.55, 0.80), (0.70, 1.00), (0.35, 0.60), (0.45, 0.75)]
 
-HEADER_TIPS = {
-    "Match (app / token)": "Which audio this encoder controls: an app-name substring "
-        "(case-insensitive), or a special token — default / master (the output sink), "
-        "mic (the input source), browser, game — or a|b for alternatives.",
-    "Icon": "Icon shown above the lane: pick a built-in name from the list, or click … "
-        "to browse for a custom image (PNG/SVG/…).",
-    "Label": "Text shown under the icon. Defaults to the match string if left blank.",
-    "Colour / gradient": "Colour of the level bars. A name, #rrggbb, or two colours like "
-        "'green, yellow' for a gradient. Click the swatch to pick from a colour wheel.",
-    "Action": "Left dropdown = what the button does; right = its target. "
-        "mute toggles a lane's mute (target = a match/token), cmd runs a shell command "
-        "(target = the command), page switches page (target = next/prev/number). "
-        "none (or a blank target) = does nothing.",
-}
-UI_TIPS = {
-    "check_updates": "AppImage only: on startup, check GitHub for a newer release and notify "
-                     "(the tray's 'Check for updates automatically' toggles this too).",
-    "background": "A colour, the name of a supplied picture, or the path of your own (480x272).",
-    "vu_cap_color": "Colour of the marker on the bar.",
-    "vu_bg_color": "Colour of the bar behind the current level.",
-}
+MATCH_TIP = ("Which audio this encoder controls: an app-name substring "
+             "(case-insensitive), or a special token — default / master (the output sink), "
+             "mic (the input source), browser, game — or a|b for alternatives.")
 PICTURE_TIP = ("Background picture: 480 x 272 pixels fits exactly. Other sizes are scaled to fill "
                "the display and cut at the edges. PNG, JPG, WebP, BMP or GIF (no animation). "
                "It is shown with 256 colours, so soft gradients can show steps. Dark, calm "
@@ -244,11 +226,6 @@ def text_from_spec(spec):
     return ", ".join(spec) if isinstance(spec, list) else str(spec or "")
 
 
-def first_stop(spec):
-    s = spec_from_text(spec)
-    return s[0] if isinstance(s, list) else s
-
-
 def is_noop(action):
     return (action or "").strip().lower() in ("", "none")
 
@@ -389,7 +366,6 @@ class ConfigUI:
         self._icons = {}                         # name -> drawn icon
         self._pending = None
         self._live_job = None
-        self._preview_imgtk = None
         self.lock = getattr(self, "lock", None)   # see daemonctl.only_window(); kept when built again
         self._program, self._stay = os.readlink("/proc/self/exe"), None
         self.last_page = 0                       # the page the preview tracks (sticky on Display)
@@ -410,56 +386,33 @@ class ConfigUI:
         self.place = getattr(self, "place", ("knob", 0))         # the control chosen on the device
         import firstrun
         self.welcome_var = tk.BooleanVar(value=firstrun.welcome_on())
+        try:
+            import tray
+        except ImportError:                      # run from source without dbus-next
+            tray = None
+        self.tray, self.login_var = tray, tk.BooleanVar(value=bool(tray and tray.autostart_enabled()))
         if not hasattr(self, "front_var"):       # one for all themes
             self.front_var = tk.BooleanVar(value=os.path.exists(front_marker()))
         self.page_vars = []
-        main = ttk.Frame(root, padding=8 if self.th.classic else 14)
+        main = ttk.Frame(root, padding=14)
         main.pack(fill="both", expand=True)
-        if self.th.classic:
-            root.geometry("1340x800")
-            self._layout_classic(main)
-        else:
-            root.geometry("")
-            self._layout_device(main)
+        root.geometry("")
+        self._layout_device(main)
 
         self.nb.bind("<<NotebookTabChanged>>", self._on_tab)   # bind AFTER build
         self.nb.select(0)
         self._show_place()
-        self._update_page_buttons()
+        self._mark_nav()
         self.refresh_preview()
         self._loaded()
         self._sent = getattr(self, "_sent", None) or self._clean     # what the device shows
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.update_idletasks()
         root.minsize(1, 1)                       # that of the theme before would keep the window larger
-        if not self.th.classic:                  # one size, whatever is shown in it
-            root.geometry("%dx%d" % (root.winfo_reqwidth(), root.winfo_reqheight()))
-        # nothing scrolls: never smaller than the content
-        least = (1190, 620) if self.th.classic else (0, 0)
-        root.minsize(max(least[0], root.winfo_reqwidth()), max(least[1], root.winfo_reqheight()))
+        root.geometry("%dx%d" % (root.winfo_reqwidth(), root.winfo_reqheight()))     # one size, whatever is shown
+        root.minsize(root.winfo_reqwidth(), root.winfo_reqheight())      # nothing scrolls
 
-    # ------------------------------------------------------------ the two layouts
-
-    def _layout_classic(self, main):
-        """Everything as tables in tabs, the display beside it (theme Retro)."""
-        right = ttk.Frame(main)
-        right.pack(side="right", fill="y", padx=(10, 0))
-        left = ttk.Frame(main)
-        left.pack(side="left", fill="both", expand=True)
-
-        self._build_profile_bar(left)
-        self.nb = ttk.Notebook(left)
-        self.nb.pack(fill="both", expand=True)
-
-        bar = ttk.Frame(left)
-        bar.pack(fill="x", pady=(6, 0))
-        self.page_buttons = [ttk.Button(bar, text=T("+  Add page"), command=self.add_page),
-                             ttk.Button(bar, text=T("–  Delete page"), command=self.delete_page)]
-        for b in self.page_buttons:
-            b.pack(side="left", padx=(0, 6))
-        self._build_choices(bar)
-        self._build_tabs()
-        self._build_preview(right)
+    # ------------------------------------------------------------ the layout
 
     def _layout_device(self, main):
         """The device as a picture; a click on a control shows its settings beside it."""
@@ -477,6 +430,8 @@ class ConfigUI:
                                  self.drop_place)
         self.canvas.pack()
         self.canvas.toggle = self.toggle_lock
+        self.view = self.canvas                  # in the streamer mode perhaps a compact.CompactView
+        self.streamer = load_streamer()
         self.right, self.footer = right, ttk.Frame(left)
         self.footer.pack(fill="x")
         self._build_footer(self.footer)
@@ -490,7 +445,6 @@ class ConfigUI:
                      ("Settings", lambda: self.nb.select(len(self.page_vars) + 2)))]
         for b in self.nav:
             b.pack(side="left", padx=(0, 8))
-        self.page_buttons = []
         self._build_device_state(top, right)
         self.nb = ttk.Notebook(right, style="Bare.TNotebook")
         self.nb.pack(fill="both", expand=True)
@@ -504,6 +458,7 @@ class ConfigUI:
             self.root.after_cancel(self._link_job)
             self.link.close()
             self.link = self.canvas.locked = None
+            self._no_compact()
             self.canvas.release()
             self.canvas.say(None)
             self.main.configure(padding=14)
@@ -520,19 +475,73 @@ class ConfigUI:
             import livelink
             self._full = tuple(max(v) for v in ((self.root.winfo_width(), self.root.winfo_reqwidth()),
                                                 (self.root.winfo_height(), self.root.winfo_reqheight())))
-            self.link, self.canvas.locked = livelink.Client(), self._operate
-            self._live_state, self._live_key, self._asked = None, None, 0
+            self.link = livelink.Client()
+            self._live_state, self._live_key, self._asked, self._told = None, None, 0, None
             for w in (self.top, self.right, self.footer):
                 w.pack_forget()
             self.main.configure(padding=0)
-            size = deviceview.W, deviceview.H
-        self.root.minsize(1, 1)
-        self.root.geometry("%dx%d" % size)
-        self.root.minsize(*size)
+            self._streamer_view()
         if self.link:
             self._follow_device()
+        else:
+            self._resize(size)
         self.refresh_preview()
         mark(locked_marker(), self.link)         # the next start opens the window the same way
+
+    def _resize(self, size):
+        self.root.minsize(1, 1)
+        self.root.geometry("%dx%d" % tuple(size))
+        self.root.minsize(*size)
+
+    def _no_compact(self):
+        """The large picture again."""
+        if self.view is not self.canvas:
+            self.hint.text = ""
+            self.hint._leave()
+            self.view.destroy()
+            self.view = self.canvas
+            self.canvas.pack()
+
+    def _streamer_view(self):
+        """The streamer mode in the chosen form."""
+        self._no_compact()
+        if self.streamer["form"] != "large":
+            self.canvas.pack_forget()
+            self.view = view = compact.CompactView(self.canvas.master, self.th, self.rend.icon_rgba,
+                                                   self.streamer["form"] == "upright")
+            view.toggle, self.hint = self.toggle_lock, Tooltip(view, "", 400)
+            view.hint = self._hint
+            view.pack()
+        self.view.form, self.view.locked = self.next_form, self.view.wrap(self._operate)
+        self._live_key = None
+        if self.view is self.canvas:
+            self._resize((deviceview.W, deviceview.H))
+
+    def _hint(self, text):
+        """The bar has no texts: they appear when the pointer rests on something."""
+        self.hint.text = text
+        self.hint._leave()
+        if text:
+            self.hint._enter()
+
+    def next_form(self):
+        """Large, lying, upright, large ..."""
+        self.streamer["form"] = FORMS[(FORMS.index(self.streamer["form"]) + 1) % len(FORMS)]
+        self._streamer_view()
+        self.refresh_preview()
+        self._keep_streamer()
+
+    def _keep_streamer(self):
+        try:
+            with open(streamer_file(), "w", encoding="utf-8") as f:
+                json.dump(self.streamer, f)
+        except OSError:
+            pass
+
+    def _compact_pages(self):
+        """Numbers of the pages in the compact view: the chosen ones, else the page on the device."""
+        found = [p for p in self.streamer["pages"] if p < len(self.page_vars)]
+        return found or [min(self.last_page, len(self.page_vars) - 1)]
 
     def _operate(self, *what):
         """A click on the locked picture."""
@@ -552,13 +561,17 @@ class ConfigUI:
             self._live_state = None
             if state or self._live_key is None:
                 self._show_live()
-            if not self.canvas.text:
-                self.canvas.say(T("Hercules not connected"))
+            if not self.view.text:
+                self.view.say(T("Hercules not connected"))
             return
         else:
             return
-        if self.canvas.text == T("Hercules not connected"):
-            self.canvas.say(None)
+        if self.view.text == T("Hercules not connected"):
+            self.view.say(None)
+        want = [] if self.view is self.canvas else [p for p in self.streamer["pages"] if p < len(self.page_vars)]
+        if self._told != (self.link.sock, want):     # once per connection and change
+            self._told = self.link.sock, want
+            self.link.send("show", want)
         if state["pages"] == len(self.page_vars) and state["page"] != self.last_page:
             self.last_page = state["page"]
             self.nb.select(self.last_page)       # draws it
@@ -567,6 +580,14 @@ class ConfigUI:
     def _show_live(self):
         """The picture is drawn again only when more than the bars has changed."""
         i, state = min(self.last_page, len(self.page_vars) - 1), self._live_state
+        if self.view is not self.canvas:
+            pages = [(n, self._page_dict(n)) for n in self._compact_pages()]
+            if str(pages) != self._live_key:
+                self._live_key = str(pages)
+                self.view.show(pages)
+                self._resize(self.view.dims)
+            self.view.live(state)
+            return
         grey = tuple(m == 3 for m in state["muted"]) if state else (False,) * 4
         page, ui = self._page_dict(i), self._ui_dict()
         key = (i, grey, str(page), str(ui))
@@ -585,8 +606,7 @@ class ConfigUI:
         self._build_display_tab()
         self._build_stream200_tab()
         self._build_about_tab()
-        if not self.th.classic:
-            self._build_plugin_tab()
+        self._build_plugin_tab()
 
     def _build_plugin_tab(self):
         """Nothing to switch on yet, only what is planned."""
@@ -608,13 +628,6 @@ class ConfigUI:
         im = self.rend.icon_rgba(icon).resize((28, 28), Image.LANCZOS)
         return Image.composite(Image.new("RGB", im.size, self.th.text), Image.new("RGB", im.size, self.th.panel),
                                im.getchannel("A"))
-
-    def _build_choices(self, bar):
-        """Theme and language."""
-        self._language_box(bar).pack(side="right")
-        ttk.Label(bar, text=T("Language")).pack(side="right", padx=6)
-        self._theme_box(bar).pack(side="right", padx=(0, 12))
-        ttk.Label(bar, text=T("Theme")).pack(side="right", padx=6)
 
     def _language_box(self, parent):
         box = ttk.Combobox(parent, values=list(i18n.LANGUAGES.values()), state="readonly", width=14)
@@ -713,20 +726,6 @@ class ConfigUI:
         var.trace_add("write", self.schedule)
         return e
 
-    def _combo(self, parent, var, values, width):
-        cb = ttk.Combobox(parent, textvariable=var, values=values, width=width)
-        var.trace_add("write", self.schedule)
-        return cb
-
-    def _icon_field(self, parent, var):
-        fr = ttk.Frame(parent)
-        ttk.Combobox(fr, textvariable=var, values=[""] + self.icon_values,
-                     width=10).pack(side="left")
-        ttk.Button(fr, text="…", width=2,
-                   command=lambda v=var: self._browse_icon(v)).pack(side="left", padx=(2, 0))
-        var.trace_add("write", self.schedule)
-        return fr
-
     def _browse_icon(self, var):
         p = filedialog.askopenfilename(
             title=T("Choose a custom icon image"),
@@ -749,75 +748,6 @@ class ConfigUI:
             filetypes=[("Images", "*.png *.jpg *.jpeg *.gif *.bmp *.webp"), ("All files", "*.*")])
         if p:
             var.set(p)
-
-    def _color_field(self, parent, var, width=9):
-        """Named-colour dropdown + a live swatch that opens a colour-wheel picker."""
-        fr = ttk.Frame(parent)
-        ttk.Combobox(fr, textvariable=var, values=COLOR_NAMES, width=width).pack(side="left")
-        sw = tk.Canvas(fr, width=20, height=18, highlightthickness=1,
-                       highlightbackground="#888", cursor="hand2")
-        sw.pack(side="left", padx=(3, 0))
-
-        def paint(*_):
-            try:
-                sw.configure(background=hex_of(first_stop(var.get())))
-            except Exception:
-                sw.configure(background="#000000")
-
-        def pick(_=None):
-            try:
-                init = hex_of(first_stop(var.get()))
-            except Exception:
-                init = None
-            c = colorchooser.askcolor(color=init, title=T("Pick a colour"))
-            if c and c[1]:
-                var.set(c[1])
-
-        sw.bind("<Button-1>", pick)
-        var.trace_add("write", self.schedule)
-        var.trace_add("write", paint)
-        paint()
-        return fr
-
-    def _action_field(self, parent, var):
-        """Two dropdowns: main scheme (mute/cmd/page/none) + a dependent sub-arg. The
-        canonical 'scheme:arg' string is kept in `var` so save/preview are unchanged."""
-        fr = ttk.Frame(parent)
-        scheme, arg = parse_action(var.get())
-        main = tk.StringVar(value=scheme)
-        sub = tk.StringVar(value=arg)
-        ttk.Combobox(fr, textvariable=main, values=ACTION_SCHEMES, width=6,
-                     state="readonly").pack(side="left")
-        sub_cb = ttk.Combobox(fr, textvariable=sub, width=15)
-        sub_cb.pack(side="left", padx=(3, 0))
-
-        def refresh_sub():
-            s = main.get()
-            if s == "mute":
-                base = ["default", "master", "mic"]
-                extra = [m for m in self.match_values if m.lower() not in base]
-                sub_cb.configure(values=base + extra, state="normal")
-            elif s == "page":
-                sub_cb.configure(values=PAGE_ARGS, state="normal")
-            elif s != "none":
-                sub_cb.configure(values=[m[0] for m in choices.MEDIA] if s == "media" else
-                                 profiles.names() if s == "profile" else [], state="normal")
-            else:                                # none
-                sub.set("")
-                sub_cb.configure(values=[], state="disabled")
-
-        def recompose(*_):
-            var.set(compose_action(main.get(), sub.get()))
-
-        def on_main(*_):
-            refresh_sub()
-            recompose()
-
-        main.trace_add("write", on_main)
-        sub.trace_add("write", recompose)
-        var.trace_add("write", self.schedule)
-        refresh_sub()                            # init sub state without clobbering var
-        return fr
 
     # ------------------------------------------------------------ tab builders
 
@@ -845,47 +775,13 @@ class ConfigUI:
         f = ttk.Frame(self.nb, padding=8)
         self.nb.add(f, text=pg.get("name", "Page"))
 
-        if not self.th.classic:
-            v["frame"], v["places"] = f, {}      # filled when they are first shown
-            return
-        top = ttk.Frame(f)
-        top.pack(fill="x")
-        ttk.Label(top, text=T("Page name")).pack(side="left")
-        self._entry(top, v["name"], width=20).pack(side="left", padx=6)
+        v["frame"], v["places"] = f, {}          # filled when they are first shown
 
-        lf = ttk.Labelframe(f, text=T("Lanes  (encoder 1 → 4)"), padding=6)
-        lf.pack(fill="x", pady=(8, 4))
-        for c, h in enumerate(["#", "Match (app / token)", "Icon", "Label", "Colour / gradient"]):
-            lab = ttk.Label(lf, text=T(h), font=("TkDefaultFont", 9, "bold"))
-            lab.grid(row=0, column=c, padx=3, pady=2, sticky="w")
-            tip(lab, T(HEADER_TIPS.get(h)))
-        for r in range(4):
-            ttk.Label(lf, text=str(r + 1)).grid(row=r + 1, column=0, padx=3)
-            self._combo(lf, v["lanes"][r], self.match_values, 16).grid(row=r + 1, column=1, padx=3, pady=1)
-            self._icon_field(lf, v["icons"][r]).grid(row=r + 1, column=2, padx=3)
-            self._entry(lf, v["labels"][r], 11).grid(row=r + 1, column=3, padx=3)
-            self._color_field(lf, v["colors"][r]).grid(row=r + 1, column=4, padx=3)
-
-        bf = ttk.Labelframe(f, text=T("Action buttons  (1 → 4)"), padding=6)
-        bf.pack(fill="x", pady=4)
-        for c, h in enumerate(["#", "Action", "Icon", "Label"]):
-            lab = ttk.Label(bf, text=T(h), font=("TkDefaultFont", 9, "bold"))
-            lab.grid(row=0, column=c, padx=3, pady=2, sticky="w")
-            tip(lab, T(HEADER_TIPS.get(h)))
-        for r in range(4):
-            ttk.Label(bf, text=str(r + 1)).grid(row=r + 1, column=0, padx=3)
-            self._action_field(bf, v["buttons"][r]).grid(row=r + 1, column=1, padx=3, pady=1)
-            self._icon_field(bf, v["button_icons"][r]).grid(row=r + 1, column=2, padx=3)
-            self._entry(bf, v["button_labels"][r], 11).grid(row=r + 1, column=3, padx=3)
-
-        ttk.Label(f, text=T("Hover any column header for help. Empty action ≡ none."),
-                  foreground=self.th.muted).pack(anchor="w", pady=(6, 0))
-
-    # ---- the settings of one control (all themes but Retro)
+    # ---- the settings of one control
 
     def _show_place(self):
         """The chosen control, built when it is first shown."""
-        if self.th.classic or not self.page_vars:
+        if not self.page_vars:
             return
         v = (self.s200_vars if self.place[0] == "side" else
              self.page_vars[min(self.last_page, len(self.page_vars) - 1)])
@@ -1007,7 +903,7 @@ class ConfigUI:
                 w.destroy()
             if tiles.chosen == "app":
                 self._row(box, "Which program?", lambda p: self._choice(
-                    p, var.get(), put, self._pc_sources(), free=True), HEADER_TIPS["Match (app / token)"]).pack(anchor="w")
+                    p, var.get(), put, self._pc_sources(), free=True), MATCH_TIP).pack(anchor="w")
 
         def pick(value):
             if value != kind(var.get().strip()):
@@ -1273,60 +1169,22 @@ class ConfigUI:
     def _build_display_tab(self):
         ui = self.cfg["ui"]
         self.ui_vars = {}
-        f = ttk.Frame(self.nb, padding=10 if self.th.classic else 8)
+        f = ttk.Frame(self.nb, padding=8)
         self.nb.add(f, text=T("Display"))
-        if not self.th.classic:
-            for key, dflt in (("background", "#101018"), ("vu_bg_color", "#20a820"), ("vu_cap_color", "#ffffff")):
-                self.ui_vars[key] = tk.StringVar(value=str(ui.get(key, dflt)))
-            self.ui_vars["check_updates"] = tk.BooleanVar(value=bool(ui.get("check_updates", True)))
-            self._heading(f, T("Background"), T(PICTURE_TIP) + "\n\n" + T(BRIGHTNESS_TIP)).pack(anchor="w", pady=(0, 12))
-            self._background_picker(f).pack(anchor="w")
-            row = ttk.Frame(f)
-            row.pack(anchor="w", pady=(16, 0))
-            back = self.ui_vars["background"]
-            self._row(row, "Own picture", lambda p: ttk.Button(
-                p, text=T("Picture…"), command=lambda: self._browse_background(back))).grid(row=0, column=0, sticky="nw", padx=(0, 40), pady=(0, 10))
-            for n, (title, key) in enumerate((("Own colour", "background"), ("Bar background", "vu_bg_color"),
-                                              ("Bar marker", "vu_cap_color")), 1):
-                self._row(row, title, lambda p, k=key: self._colour_drop(p, self.ui_vars[k])).grid(
-                    row=n // 2, column=n % 2, sticky="nw", padx=(0, 40), pady=(0, 10))
-            return
-
-        tg = ttk.Frame(f)
-        tg.pack(fill="x", pady=6)
-        # [ui] tray is honored by the daemon and kept in config.toml, but intentionally NOT
-        # exposed here — _sync_all merges into cfg["ui"], so the on-disk value round-trips
-        # untouched. Edit the file to toggle the tray icon.
-        for key, lbl, dflt in [("check_updates", "Check for updates on startup", True)]:
-            var = tk.BooleanVar(value=bool(ui.get(key, dflt)))
-            self.ui_vars[key] = var
-            var.trace_add("write", self.schedule)
-            cbx = ttk.Checkbutton(tg, text=T(lbl), variable=var)
-            cbx.pack(side="left", padx=(0, 14))
-            tip(cbx, T(UI_TIPS.get(key)))
-
-        grid = ttk.Labelframe(f, text=T("Colours"), padding=8)
-        grid.pack(fill="x", pady=8)
-        fields = [("background", "Background", "#101018"),
-                  ("vu_bg_color", "Bar background", "#20a820"),
-                  ("vu_cap_color", "Bar marker", "#ffffff")]
-        for r, (key, lbl, dflt) in enumerate(fields):
-            lab = ttk.Label(grid, text=T(lbl), width=24)
-            lab.grid(row=r, column=0, sticky="w", pady=1)
-            tip(lab, T(UI_TIPS.get(key)))
-            var = tk.StringVar(value=str(ui.get(key, dflt)))
-            self.ui_vars[key] = var
-            if key.endswith("_color") or key == "background":
-                self._color_field(grid, var, width=11).grid(row=r, column=1, sticky="w")
-            if key == "background":
-                ttk.Button(grid, text=T("Picture…"),
-                           command=lambda v=var: self._browse_background(v)).grid(row=r, column=2, padx=6)
-
-        self._background_picker(f).pack(anchor="w", pady=(4, 0))
-        ttk.Label(f, text=T(PICTURE_TIP), foreground=self.th.muted, wraplength=490, justify="left").pack(
-            anchor="w", pady=(6, 0))
-        ttk.Label(f, text=T(BRIGHTNESS_TIP), foreground=self.th.muted, wraplength=490, justify="left").pack(
-            anchor="w", pady=(10, 0))
+        for key, dflt in (("background", "#101018"), ("vu_bg_color", "#20a820"), ("vu_cap_color", "#ffffff")):
+            self.ui_vars[key] = tk.StringVar(value=str(ui.get(key, dflt)))
+        self.ui_vars["check_updates"] = tk.BooleanVar(value=bool(ui.get("check_updates", True)))
+        self._heading(f, T("Background"), T(PICTURE_TIP) + "\n\n" + T(BRIGHTNESS_TIP)).pack(anchor="w", pady=(0, 12))
+        self._background_picker(f).pack(anchor="w")
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=(16, 0))
+        back = self.ui_vars["background"]
+        self._row(row, "Own picture", lambda p: ttk.Button(
+            p, text=T("Picture…"), command=lambda: self._browse_background(back))).grid(row=0, column=0, sticky="nw", padx=(0, 40), pady=(0, 10))
+        for n, (title, key) in enumerate((("Own colour", "background"), ("Bar background", "vu_bg_color"),
+                                          ("Bar marker", "vu_cap_color")), 1):
+            self._row(row, title, lambda p, k=key: self._colour_drop(p, self.ui_vars[k])).grid(
+                row=n // 2, column=n % 2, sticky="nw", padx=(0, 40), pady=(0, 10))
 
     def _build_stream200_tab(self):
         """The Stream 200 XLR tab — only the RIGHT-SIDE additions live here: the 5 fixed buttons (set an
@@ -1346,69 +1204,25 @@ class ConfigUI:
             d = by_d.get(name, {})
             self.s200_vars["dials"].append({"name": name, "lane": tk.StringVar(value=d.get("lane", "")),
                                             "invert": tk.BooleanVar(value=bool(d.get("invert", False)))})
-        f = ttk.Frame(self.nb, padding=10 if self.th.classic else 8)
+        f = ttk.Frame(self.nb, padding=8)
         self.nb.add(f, text="200 XLR")
-        if not self.th.classic:
-            self.s200_vars.update(frame=f, places={})      # see _show_place()
-            return
-
-        ttk.Label(f, text=T("Hercules Stream 200 XLR — extra controls"),
-                  font=("TkDefaultFont", 10, "bold")).pack(anchor="w")
-        note = T("These are the right-side additions only. The 4 main dials and action buttons "
-                "are set per page in the page tabs. Set what each button does and which audio "
-                "lane the headphone dial controls. mute:all switches every track in "
-                "the device; link and creator/audience also keep their built-in function.")
-        ttk.Label(f, text=note, foreground=self.th.muted, justify="left",
-                  wraplength=490).pack(anchor="w", pady=(2, 8))
-
-        top = ttk.Frame(f)
-        top.pack(fill="x", pady=(0, 6))
-        ttk.Label(top, text=T("Poll rate (Hz)")).pack(side="left")
-        ttk.Entry(top, textvariable=self.s200_vars["poll_hz"], width=6).pack(side="left",
-                                                                             padx=(4, 16))
-
-        bf = ttk.Labelframe(f, text=T("Right-side buttons  (set what a press does)"), padding=6)
-        bf.pack(fill="x", pady=6)
-        for c, h in enumerate(["Button", "Action"]):
-            ttk.Label(bf, text=T(h), font=("TkDefaultFont", 9, "bold")).grid(
-                row=0, column=c, padx=3, pady=2, sticky="w")
-        for r, (name, label) in enumerate(S200_BUTTONS):
-            rv = self.s200_vars["buttons"][r]
-            ttk.Label(bf, text=T(label), width=18).grid(row=r + 1, column=0, padx=3, pady=1,
-                                                     sticky="w")
-            self._action_field(bf, rv["action"]).grid(row=r + 1, column=1, padx=3, sticky="w")
-
-        df = ttk.Labelframe(f, text=T("Headphone dial  (set which audio lane it controls)"),
-                            padding=6)
-        df.pack(fill="x", pady=6)
-        for c, h in enumerate(["Dial", "Lane (audio match)", "Invert"]):
-            ttk.Label(df, text=T(h), font=("TkDefaultFont", 9, "bold")).grid(
-                row=0, column=c, padx=3, pady=2, sticky="w")
-        for r, (name, label) in enumerate(S200_DIALS):
-            rv = self.s200_vars["dials"][r]
-            ttk.Label(df, text=T(label), width=18).grid(row=r + 1, column=0, padx=3, pady=1,
-                                                     sticky="w")
-            ttk.Combobox(df, textvariable=rv["lane"], values=self.match_values,
-                         width=16).grid(row=r + 1, column=1, padx=3)
-            ttk.Checkbutton(df, variable=rv["invert"]).grid(row=r + 1, column=2, padx=3)
-
-        ttk.Label(f, text=T("Action = what a button press does (mute a lane / run a command / "
-                  "switch page / none). The headphone dial drives its lane's volume."),
-                  foreground=self.th.muted, wraplength=490, justify="left").pack(anchor="w",
-                                                                          pady=(6, 0))
+        self.s200_vars.update(frame=f, places={})          # see _show_place()
 
     def _build_about_tab(self):
         from ui import VERSION
-        f = ttk.Frame(self.nb, padding=16 if self.th.classic else 8)
+        f = ttk.Frame(self.nb, padding=8)
         self.nb.add(f, text=T("About"))
-        if not self.th.classic:                            # the settings of the window are here too
-            row = ttk.Frame(f)
-            row.pack(anchor="w", pady=(0, 14))
-            self._row(row, "Theme", self._theme_box, THEME_TIP).pack(side="left", padx=(0, 24))
-            self._row(row, "Language", self._language_box).pack(side="left")
-            ttk.Checkbutton(f, text=T("Check for updates on startup"), variable=self.ui_vars["check_updates"],
-                            command=self.schedule).pack(anchor="w", pady=(0, 2))
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=(0, 14))
+        self._row(row, "Theme", self._theme_box, THEME_TIP).pack(side="left", padx=(0, 24))
+        self._row(row, "Language", self._language_box).pack(side="left")
+        ttk.Checkbutton(f, text=T("Check for updates on startup"), variable=self.ui_vars["check_updates"],
+                        command=self.schedule).pack(anchor="w", pady=(0, 2))
         import firstrun
+        if self.tray:
+            ttk.Checkbutton(f, text=T("Start at login"), variable=self.login_var, command=lambda: (
+                self.tray.autostart_enable if self.login_var.get() else self.tray.autostart_disable)()).pack(
+                    anchor="w", pady=(0, 2))
         row = ttk.Frame(f)
         row.pack(anchor="w", pady=(0, 2))
         ttk.Checkbutton(row, text=T("Show the start message"), variable=self.welcome_var, command=lambda: (
@@ -1417,35 +1231,64 @@ class ConfigUI:
                                              "there switches it off here too."))
         ttk.Checkbutton(f, text=T("Always keep this window in front"), variable=self.front_var, command=lambda: (
             mark(front_marker(), self.front_var.get()),
-            self._keep_front())).pack(anchor="w", pady=(0, 14))
+            self._keep_front())).pack(anchor="w", pady=(0, 8))
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=(0, 14))
+        ttk.Label(row, text=T("Compact view:")).pack(side="left", padx=(0, 8))
+        self.pages_button = ttk.Button(row, command=self.choose_pages)
+        self.pages_button.pack(side="left")
+        tip(Help(row, self.th).at("left"), T("Which pages the small view of the streamer mode shows, several at once if "
+                                             "you like. The symbol beside the padlock changes the view."))
+        self._name_pages()
 
         def line(text, pady=(0, 4), **kw):
-            ttk.Label(f, text=text, wraplength=490 if self.th.classic else SIDE_W, justify="left", **kw).pack(anchor="w", pady=pady)
+            ttk.Label(f, text=text, wraplength=SIDE_W, justify="left", **kw).pack(anchor="w", pady=pady)
 
-        def link(text, url):
-            lab = ttk.Label(f, text=text, foreground=self.th.link, cursor="hand2",
+        def link(text, url, row=None):
+            lab = ttk.Label(row or f, text=text, foreground=self.th.link, cursor="hand2",
                             font=("TkDefaultFont", 10, "underline"))
             lab.bind("<Button-1>", lambda e: self._open_url(url))
-            lab.pack(anchor="w", pady=2)
+            lab.pack(**{"side": "left", "padx": (0, 18)} if row else {"anchor": "w", "pady": 2})
             tip(lab, url)
 
-        if self._app_icons and self.th.classic:
-            ttk.Label(f, image=self._app_icons[0]).pack(anchor="w", pady=(0, 8))
-        line("Hercules Stream 200 XLR Linux Integration", font=("TkDefaultFont", 13, "bold"))
+        line("Hercules Stream 200 XLR Linux Integration", font=("TkDefaultFont", 11, "bold"))
         row = ttk.Frame(f)
-        row.pack(anchor="w", pady=(0, 12))
+        row.pack(anchor="w", pady=(0, 8))
         ttk.Label(row, text=T("Version %s") % VERSION).pack(side="left", padx=(0, 12))
         ttk.Button(row, text=T("Check for updates…"), command=self.open_update).pack(side="left")
         line(T("Linux software for the Hercules Stream 200 XLR. Unofficial project, not affiliated "
                "with Hercules or Guillemot."), pady=(0, 10))
-        link(T("Quick guide"), guide_url())
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=2)
+        link(T("Quick guide"), guide_url(), row)
+        link(T("Report a problem"), PROJECT_URL + "/issues", row)
         link(T("Project page on GitHub"), PROJECT_URL)
-        link(T("Report a problem"), PROJECT_URL + "/issues")
         line(T("Based on hercules-stream-linux by cont1nuity, made for the Hercules Stream 100."),
-             pady=(14, 2))
+             pady=(8, 2))
         link(T("Original project"), ORIGINAL_URL)
         line(T("Free software under the GNU General Public License, version 3 or later. "
-               "Font: Noto Sans (SIL Open Font License 1.1)."), pady=(14, 0), foreground=self.th.muted)
+               "Font: Noto Sans (SIL Open Font License 1.1)."), pady=(8, 0), foreground=self.th.muted)
+
+    def _name_pages(self):
+        names = [v["name"].get() or "Page" for v in self.page_vars]
+        text = ", ".join(names[p] for p in self.streamer["pages"] if p < len(names)) or T("Page on the device")
+        self.pages_button.config(text=text if len(text) <= 26 else text[:25].rstrip(", ") + "…")
+
+    def choose_pages(self):
+        """Which pages the compact view shows, none = the one on the device."""
+        m, b = tk.Menu(self.root, tearoff=0, borderwidth=1, activeborderwidth=0), self.pages_button
+
+        def flip(p):
+            pages = self.streamer["pages"]
+            self.streamer["pages"] = sorted(set(pages) ^ {p}) if p is not None else []
+            self._name_pages()
+            self._keep_streamer()
+        self._ticks = []                         # Tk does not keep them
+        for p, name in [(None, T("Page on the device"))] + [(i, v["name"].get() or "Page") for i, v in enumerate(self.page_vars)]:
+            on = tk.BooleanVar(value=p in self.streamer["pages"] if p is not None else not self.streamer["pages"])
+            self._ticks.append(on)
+            m.add_checkbutton(label=name, variable=on, command=lambda p=p: flip(p))
+        m.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height() + 2)
 
     def _open_url(self, url):
         import subprocess
@@ -1489,8 +1332,7 @@ class ConfigUI:
     def _build_again(self):
         """New widgets for the same settings; edits that are not saved yet are kept."""
         self._sync_all()
-        clean, size, tab, page = self._clean, self.root.geometry(), self._raw_tab_index(), self.last_page
-        was_classic = self.th.classic
+        clean, tab, page = self._clean, self._raw_tab_index(), self.last_page
         for job in (self._pending, self._device_job, self._live_job):
             if job:
                 self.root.after_cancel(job)
@@ -1498,38 +1340,14 @@ class ConfigUI:
             w.destroy()
         self.__init__(self.root, self.cfg, self.path)
         self._clean, self.last_page = clean, min(page, len(self.page_vars) - 1)
-        if self.th.classic and was_classic:
-            self.root.geometry(size)
         self.nb.select(tab)
         self._show_place()
 
-    def _build_preview(self, parent):
-        head = ttk.Frame(parent)
-        head.pack(fill="x")
-        ttk.Label(head, text=T("Live panel preview"),
-                  font=("TkDefaultFont", 10, "bold")).pack(side="left")
-        self._build_device_state(head)
-        self.canvas = tk.Canvas(parent, width=int(PANEL_W * SCALE),
-                                height=int(PANEL_H * SCALE), bg="#000000",
-                                highlightthickness=1, highlightbackground="#444")
-        self.canvas.pack(pady=6)
-        ttk.Label(parent, text=T("Left pair: what you hear (Creator). Right pair: what your stream hears "
-                  "(Audience). A program has one pair. The white line beside a pair is its volume. "
-                  "The levels shown here are examples."), foreground=self.th.muted, justify="left",
-                  wraplength=int(PANEL_W * SCALE)).pack(anchor="w")
-
-        self._build_footer(parent)
-
-    def _build_device_state(self, parent, corner=None):
-        """Is the device connected? A text, or only a dot in `corner` with the text as its tooltip."""
-        self.device_tip = None
-        if corner:
-            self.device_label = ttk.Label(corner, text="●", font=self.th.font(14))
-            self.device_label.pack(side="bottom", anchor="e")
-            self.device_tip = Tooltip(self.device_label, "", 80)
-        else:
-            self.device_label = ttk.Label(parent, font=self.th.font(10, "bold"))
-            self.device_label.pack(side="right")
+    def _build_device_state(self, parent, corner):
+        """Is the device connected? A dot in `corner` with the text as its tooltip."""
+        self.device_label = ttk.Label(corner, text="●", font=self.th.font(14))
+        self.device_label.pack(side="bottom", anchor="e")
+        self.device_tip = Tooltip(self.device_label, "", 80)
         self.update_button = ttk.Button(parent, command=self.open_update)
         self._update_win = None
         self._show_device()
@@ -1538,27 +1356,21 @@ class ConfigUI:
         """Save and close, below the preview."""
         b = ttk.Frame(parent)
         b.pack(fill="x", pady=(10, 0))
-        self.path_label = ttk.Label(b, foreground=self.th.muted)
-        if self.th.classic:
-            self.path_label.pack(anchor="w", pady=(0, 6))
         ttk.Button(b, text=T("Revert"), command=self.revert).pack(side="left")
         ttk.Button(b, text=T("Close"), command=self.close).pack(side="right", padx=(8, 0))
         ttk.Button(b, text=T("Save"), command=self.apply,
-                   style="TButton" if self.th.classic else "Main.TButton").pack(side="right")
+                   style="Main.TButton").pack(side="right")
         self.status = ttk.Label(parent, text="", foreground=self.th.ok,
-                                wraplength=int(PANEL_W * SCALE), justify="left")
+                                wraplength=PANEL_W + 140, justify="left")
         self.status.pack(anchor="w", pady=4)
 
     def _show_device(self):
         """Is the device connected? Refreshed every second."""
-        text, colour = {"active": (T("● Hercules connected"), self.th.ok),
-                        "idle": (T("● Hercules not connected"), self.th.bad)}.get(
-            daemonctl.device_state(), (T("● Software is not running"), self.th.warn))
-        if self.device_tip:
-            self.device_tip.text = text.lstrip("● ")
-            self.device_label.config(foreground=colour)
-        else:
-            self.device_label.config(text=text, foreground=colour)
+        text, colour = {"active": (T("Hercules connected"), self.th.ok),
+                        "idle": (T("Hercules not connected"), self.th.bad)}.get(
+            daemonctl.device_state(), (T("Software is not running"), self.th.warn))
+        self.device_tip.text = text
+        self.device_label.config(foreground=colour)
         if self._follow_update():
             return
         from ui import VERSION
@@ -1572,6 +1384,8 @@ class ConfigUI:
             self._load(profiles.active())        # a button on the device switched it
             self._sent = self._clean
         import firstrun
+        if self.tray and self.login_var.get() != self.tray.autostart_enabled():      # switched in the tray menu
+            self.login_var.set(self.tray.autostart_enabled())
         if self.welcome_var.get() != firstrun.welcome_on():          # switched off in its own window
             self.welcome_var.set(firstrun.welcome_on())
         if time.monotonic() > self._raised:      # bring_up() has let go
@@ -1658,7 +1472,7 @@ class ConfigUI:
         self._box(d, x + 12, y, x + 13, bottom, (255, 255, 255))
         self._box(d, x + 10, y, x + 13, y + 1, (255, 255, 255))
 
-    def render_preview(self, page, ui, scale=SCALE, live=None):
+    def render_preview(self, page, ui, scale=1, live=None):
         """live = per knob whether it is muted: bars at full height, the view covers them (DeviceView.live)."""
         img = panel.background_image(self.rend, str(ui.get("background") or ""))
         img = img.resize((PANEL_W * DRAW, PANEL_H * DRAW), Image.BICUBIC)
@@ -1773,16 +1587,11 @@ class ConfigUI:
             return
         i = min(self.last_page, len(self.page_vars) - 1)    # sticky: Display keeps last page
         try:
-            img = self.render_preview(self._page_dict(i), self._ui_dict(), SCALE if self.th.classic else 1)
+            img = self.render_preview(self._page_dict(i), self._ui_dict(), 1)
         except Exception as e:
             self.status.config(text=T("preview error: %s") % e, foreground=self.th.bad)
             return
-        if self.th.classic:
-            self._preview_imgtk = ImageTk.PhotoImage(img)
-            self.canvas.delete("all")
-            self.canvas.create_image(0, 0, anchor="nw", image=self._preview_imgtk)
-        else:
-            self.canvas.show(img, [v["name"].get() or "Page" for v in self.page_vars], i, self.place)
+        self.canvas.show(img, [v["name"].get() or "Page" for v in self.page_vars], i, self.place)
         self._name_tabs()
         self._live_soon()
 
@@ -1832,15 +1641,13 @@ class ConfigUI:
         i = self._raw_tab_index()
         if i is not None and i < len(self.page_vars):       # a page tab → remember it
             self.last_page = i
-        self._update_page_buttons()
+        self._mark_nav()
         self.schedule()
 
-    def _update_page_buttons(self):
+    def _mark_nav(self):
         i = self._raw_tab_index()
         n = len(self.page_vars)
-        for b in self.page_buttons:              # not for the Display tab and the ones after it
-            b.configure(state="normal" if i is None or i < n else "disabled")
-        if not self.th.classic and i is not None:
+        if i is not None:
             here = 1 if i == n else 3 if i == n + 2 else 2 if i == n + 3 else 0
             for k, b in enumerate(self.nav):
                 b.configure(style="On.TButton" if k == here else "TButton")
@@ -1857,7 +1664,7 @@ class ConfigUI:
                 self.place = ("knob", 0)
             self._show_place()
             self.nb.select(sel)
-        self._update_page_buttons()
+        self._mark_nav()
         self.refresh_preview()
 
     def add_page(self):
@@ -1890,33 +1697,21 @@ class ConfigUI:
         self.profile_box = ttk.Combobox(bar, textvariable=self.profile_var, state="readonly", width=22)
         self.profile_box.pack(side="left", padx=6)
         self.profile_box.bind("<<ComboboxSelected>>", self._profile_chosen)
-        if self.th.classic:
-            ttk.Button(bar, text=T("New…"), command=self.new_profile).pack(side="left")
-            self.btn_reset = ttk.Button(bar, text=T("Reset to default"), command=self.reset_profile)
-            self.btn_del_profile = ttk.Button(bar, text=T("Delete"), command=self.delete_profile)
-        else:
-            more = ttk.Button(bar, text="⋯", width=2, style="Small.TButton", command=lambda: self._menu(
-                more.winfo_rootx(), more.winfo_rooty() + more.winfo_height() + 2,
-                [(T("New profile") + "…", self.new_profile),
-                 (T("Reset to default"), self.reset_profile) if self.profile == profiles.DEFAULT else
-                 (T("Delete profile"), self.delete_profile)]))
-            more.pack(side="left")
+        more = ttk.Button(bar, text="⋯", width=2, style="Small.TButton", command=lambda: self._menu(
+            more.winfo_rootx(), more.winfo_rooty() + more.winfo_height() + 2,
+            [(T("New profile") + "…", self.new_profile),
+             (T("Reset to default"), self.reset_profile) if self.profile == profiles.DEFAULT else
+             (T("Delete profile"), self.delete_profile)]))
+        more.pack(side="left")
         if self.profile:
-            bar.pack(fill="x", pady=(0, 6 if self.th.classic else 0))
+            bar.pack(fill="x")
 
     def _loaded(self):
         """The widgets now show what is on disk."""
         self._sync_all()
         self._clean = toml_dump(self.cfg)
-        self.path_label.config(text=T("Config: %s") % self._short(self.path))
         self.profile_box.config(values=profiles.names())
         self.profile_var.set(self.profile or "")
-        if not self.th.classic:
-            return
-        self.btn_reset.pack_forget()
-        self.btn_del_profile.pack_forget()
-        (self.btn_reset if self.profile == profiles.DEFAULT else self.btn_del_profile).pack(
-            side="left", padx=6)
 
     def _dirty(self):
         self._sync_all()
@@ -2045,6 +1840,24 @@ def locked_marker():
     return os.path.join(os.path.dirname(default_config()), "window_locked")
 
 
+FORMS = ("large", "lying", "upright")            # the streamer mode
+
+
+def streamer_file():
+    return os.path.join(os.path.dirname(default_config()), "streamer.json")
+
+
+def load_streamer():
+    """{"form": one of FORMS, "pages": numbers of the pages in the compact view}"""
+    try:
+        with open(streamer_file(), encoding="utf-8") as f:
+            d = json.load(f)
+        return {"form": d["form"] if d["form"] in FORMS else "large",
+                "pages": sorted({p for p in d["pages"] if type(p) is int and p >= 0})}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"form": "large", "pages": []}
+
+
 def front_marker():
     return os.path.join(os.path.dirname(default_config()), "window_in_front")
 
@@ -2074,7 +1887,7 @@ def main():
     root = tk.Tk()
     ui = ConfigUI(root, cfg, path)
     ui.lock = lock
-    if os.path.exists(locked_marker()) and not ui.th.classic:
+    if os.path.exists(locked_marker()):
         ui.toggle_lock()
     daemonctl.bring_up(root, ui.in_front)
     signal.signal(signal.SIGUSR2, lambda *_: root.after_idle(ui.quit))       # Quit in the tray menu

@@ -18,7 +18,7 @@ import paths
 from render import parse_rgb
 
 DEFAULT = "night"
-SHAPES = ("round", "square", "pixel", "classic")
+SHAPES = ("round", "square", "pixel")
 _bad = set()
 _count = 0                                                 # every use() makes a new ttk theme
 
@@ -40,13 +40,7 @@ class Theme:
         self.shape = d.get("shape", "round")
         if self.shape not in SHAPES:
             raise ValueError("shape %r (use %s)" % (self.shape, ", ".join(SHAPES)))
-        self.classic = self.shape == "classic"
         self.radius = max(0, min(13, int(d.get("radius", 8)))) if self.shape == "round" else 0
-        if self.classic:                                   # the plain look, only the text colours are ours
-            self.panel, self.text, self.muted = "#dcdad5", "#000000", "#777777"
-            self.ok, self.bad, self.warn, self.link = "#1a7f37", "#c0392b", "#8a6d00", "#2a6fdb"
-            self.accent, self.device, self.line = "#2a6fdb", "#101014", "#9a9890"
-            return
         c = d.get("colors") or {}
         self.window, self.panel, self.text, self.accent = (mix(c[k], c[k], 0)
                                                            for k in ("window", "panel", "text", "accent"))
@@ -97,7 +91,7 @@ def current():
             key = fh.read().strip()
     except (OSError, UnicodeDecodeError):
         key = DEFAULT
-    return found.get(key) or found.get(DEFAULT) or Theme("retro", {"name": "Retro", "shape": "classic"})
+    return found.get(key) or found.get(DEFAULT) or next(iter(found.values()))
 
 
 def choose(key):
@@ -144,16 +138,6 @@ def use(root):
     from tkinter import ttk
     th, s = current(), ttk.Style(root)
     listbox = "*TCombobox*Listbox."
-    if th.classic:
-        if "clam" in s.theme_names():
-            s.theme_use("clam")
-        if getattr(root, "_theme_images", None):           # back from another theme
-            root.tk.call("tk_setPalette", "#d9d9d9")
-            for k, v in (("background", "#ffffff"), ("foreground", "#000000"),
-                         ("selectBackground", "#4a6984"), ("selectForeground", "#ffffff")):
-                root.option_add(listbox + k, v)
-        return th
-
     from PIL import ImageTk
     _count += 1
     name = "hercules%d" % _count
@@ -260,13 +244,13 @@ def selftest():
                 bad.append("%s: background %r" % (f, th.background))
             if th.name not in DE:
                 bad.append("%s: name not translated" % f)
-            for k in () if th.classic else ("text", "muted", "ok", "bad", "warn", "link"):
+            for k in ("text", "muted", "ok", "bad", "warn", "link"):
                 if contrast(getattr(th, k), th.panel) < 4.5:
                     bad.append("%s: %s on panel %.1f:1" % (f, k, contrast(getattr(th, k), th.panel)))
-            if not th.classic and contrast(th.accent_text, th.accent) < 3:
+            if contrast(th.accent_text, th.accent) < 3:
                 bad.append("%s: text on accent %.1f:1" % (f, contrast(th.accent_text, th.accent)))
-    if DEFAULT + ".toml" not in found or not any(t.classic for t in found.values()):
-        bad.append("default or classic theme missing")
+    if DEFAULT + ".toml" not in found:
+        bad.append("default theme missing")
     looks = panel.bar_colours()
     for name in pictures:
         if os.path.dirname(pictures[name]) == os.path.join(paths.ROOT, "backgrounds"):

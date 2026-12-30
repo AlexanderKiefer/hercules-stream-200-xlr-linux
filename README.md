@@ -19,6 +19,11 @@
 
 </div>
 
+Use the **Hercules Stream 200 XLR** audio mixer on **Linux and SteamOS** without Windows. The software sets up the
+mixer, the display and the buttons, sends Discord and games to their own knobs and keeps two separate mixes:
+one for your headphones, one for your stream. In **streamer mode** the window shows the device live, and you
+operate it with the mouse.
+
 ## Features
 
 | | |
@@ -29,14 +34,14 @@
 | 📺 **Streamer mode** | Only the device in the window: live levels, turn knobs, press buttons, always in front if you like. |
 | 🖱️ **Editor with a picture** | Click a knob or button to set it up. Drag to swap, Ctrl and drag to copy. Changes appear on the device at once. |
 | ⌨️ **Button actions** | Mute, push to talk, solo, levels, media keys, sounds, websites, programs, commands, keyboard shortcuts, pages and profiles. |
-| 🎨 **Themes and display** | 9 themes, 12 backgrounds, or your own picture, icons, names and bar colours. |
+| 🎨 **Themes and display** | 8 themes, 12 backgrounds, or your own picture, icons, names and bar colours. |
 | 🗂️ **Pages and profiles** | As many pages as you need, and a profile for each occasion. |
 | 🌍 **Seven languages** | The program speaks English, German, French, Spanish, Brazilian Portuguese, Italian and Polish; the guides are in English and German. [Corrections are welcome](languages/README.md). |
 | ⬆️ **Updates** | One file, no installation. New versions are offered in the program and checked before use. |
 
 ### Themes
 
-![Six of the nine themes: Synthwave, Ocean, Pixel, Round, Light and Contrast](docs/images/themes.png)
+![Six of the eight themes: Synthwave, Ocean, Pixel, Round, Light and Contrast](docs/images/themes.png)
 
 A theme is a small text file, so [making your own](themes/README.md) is easy.
 
@@ -47,12 +52,8 @@ A theme is a small text file, so [making your own](themes/README.md) is easy.
 ## Install
 
 1. Download the AppImage from [Releases](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/releases/latest).
-2. Make it executable and start it:
-
-   ```sh
-   chmod +x Hercules-Stream-200-XLR-Linux-x86_64.AppImage
-   ./Hercules-Stream-200-XLR-Linux-x86_64.AppImage
-   ```
+2. Double-click it and confirm the question. On SteamOS that is all. If nothing happens on your system, make it
+   executable first: `chmod +x Hercules-Stream-200-XLR-Linux-x86_64.AppImage`
 
 3. In the sound settings, select **Hercules_System** as output and **Hercules_XLR_Pure** as input. Use
    Hercules_XLR_Pure as microphone in Discord too. The *Multichannel* input that Linux may choose by itself
@@ -83,12 +84,12 @@ Python 3.9+, `libusb-1.0`, PipeWire with `pactl`/`parec`, and `rsvg-convert` for
 
 ## The knobs at the start
 
-| Knob | Controls |
-|---|---|
-| 1 | How loud you hear your own microphone. Other programs keep receiving it, even at 0. |
-| 2 | System sound |
-| 3 | Discord |
-| 4 | Games (Wine/Proton, Steam, gamescope) |
+| Knob | *Creator* chosen: what you hear | *Audience* chosen: what your stream hears |
+|---|---|---|
+| 1 | Your own microphone. Discord keeps receiving it, even at 0. | Your microphone |
+| 2 | System sound | System sound |
+| 3 | How loud the people in Discord are for you | Whether and how loud the stream hears them |
+| 4 | Games (Wine/Proton, Steam, gamescope) | Games |
 
 You can change all of them. Everything in the config file is described in [Configuration](docs/CONFIGURATION.md).
 

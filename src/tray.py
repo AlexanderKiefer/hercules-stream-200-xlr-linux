@@ -710,6 +710,7 @@ async def amain(daemon_pid, cfgpath, icon, state_file):
     im = _load_icon_image(icon)
     sni = Sni(icon_pixmap(im), icon_pixmap(_greyed(im)),
               "version %s — config: %s" % (VERSION, cfgpath))
+    login = autostart_enabled()
     last_state = read_state(state_file)       # correct icon from the first paint (no flicker)
     sni._idle = menu.idle = (last_state == "idle")
     sni.on_activate = menu.open_config_ui
@@ -731,6 +732,9 @@ async def amain(daemon_pid, cfgpath, icon, state_file):
             last_state = st
             sni.set_idle(st == "idle")        # greyed when no device is attached
             menu.set_idle(st == "idle")
+        if login != autostart_enabled():      # switched in the settings
+            login = autostart_enabled()
+            menu._refresh()
         try:
             await asyncio.wait_for(quit_ev.wait(), 1.0)
         except asyncio.TimeoutError:

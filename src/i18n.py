@@ -69,7 +69,7 @@ def table(code):
 
 DE = {
     # editor
-    "Profile": "Profil", "New…": "Neu…", "Delete": "Löschen",
+    "Profile": "Profil",
     "Reset to default": "Auf Standard zurücksetzen",
     "New profile": "Neues Profil", "Delete profile": "Profil löschen",
     "Name (starts as a copy of what you see now):": "Name (beginnt als Kopie der jetzigen Ansicht):",
@@ -80,54 +80,26 @@ DE = {
         "Das Profil Default durch die ursprünglichen Einstellungen ersetzen?\n\n"
         "Deine jetzige Version bleibt als config.toml.bak erhalten.",
     "Cannot load '%s': %s": "'%s' lässt sich nicht laden: %s",
-    "Config: %s": "Datei: %s",
-    "+  Add page": "+  Seite hinzufügen", "–  Delete page": "–  Seite löschen",
     "Delete page": "Seite löschen", "Delete page '%s'?": "Seite '%s' löschen?",
     "Keep at least one page.": "Mindestens eine Seite muss bleiben.",
     "Added a page (unsaved).": "Seite hinzugefügt (nicht gespeichert).",
     "Deleted a page (unsaved).": "Seite gelöscht (nicht gespeichert).",
     "Page name": "Seitenname",
-    "Lanes  (encoder 1 → 4)": "Regler  (1 → 4)",
-    "Action buttons  (1 → 4)": "Tasten  (1 → 4)",
-    "Match (app / token)": "Quelle (Programm / Spur)", "Icon": "Symbol", "Label": "Name",
-    "Colour / gradient": "Farbe / Verlauf", "Action": "Aktion",
-    "Hover any column header for help. Empty action ≡ none.":
-        "Hilfe: mit der Maus auf eine Überschrift zeigen. Leere Aktion = none.",
+    "Icon": "Symbol", "Label": "Name",
     "Which audio this encoder controls: an app-name substring (case-insensitive), or a special "
     "token — default / master (the output sink), mic (the input source), browser, game — or a|b "
     "for alternatives.":
         "Was dieser Regler steuert: ein Teil des Programmnamens (Groß/Klein egal) oder ein festes "
         "Wort – default / master (Ausgabe), mic (Aufnahme), browser, game – oder a|b für mehrere.",
-    "Icon shown above the lane: pick a built-in name from the list, or click … to browse for a "
-    "custom image (PNG/SVG/…).":
-        "Symbol über dem Regler: aus der Liste wählen oder mit … ein eigenes Bild suchen "
-        "(PNG/SVG/…).",
-    "Text shown under the icon. Defaults to the match string if left blank.":
-        "Text unter dem Symbol. Ohne Eingabe steht dort die Quelle.",
-    "Colour of the level bars. A name, #rrggbb, or two colours like 'green, yellow' for a "
-    "gradient. Click the swatch to pick from a colour wheel.":
-        "Farbe der Pegelbalken. Ein Name, #rrggbb oder zwei Farben wie 'green, yellow' für einen "
-        "Verlauf. Ein Klick auf das Farbfeld öffnet die Farbauswahl.",
-    "Left dropdown = what the button does; right = its target. mute toggles a lane's mute "
-    "(target = a match/token), cmd runs a shell command (target = the command), page switches "
-    "page (target = next/prev/number). none (or a blank target) = does nothing.":
-        "Links: was die Taste macht, rechts: womit. mute schaltet stumm (Ziel = Quelle), cmd führt "
-        "einen Befehl aus, page wechselt die Seite (next/prev/Nummer). none oder leer = nichts.",
     "Choose a custom icon image": "Eigenes Symbol wählen", "Pick a colour": "Farbe wählen",
     "Picture…": "Bild…", "Choose a background picture": "Hintergrundbild wählen",
-    "Display": "Anzeige", "Colours": "Farben",
+    "Display": "Anzeige",
     "Show the start message": "Startmeldung anzeigen",
     "The window with the sound settings to choose. \"Do not show this again\" there switches it off here too.":
         "Das Fenster mit den Toneinstellungen, die du wählen solltest. „Nicht mehr anzeigen“ dort schaltet es auch hier aus.",
     "Check for updates on startup": "Beim Start nach Updates suchen",
     "Background": "Hintergrund", "Bar background": "Balken-Hintergrund",
     "Bar marker": "Balken-Markierung",
-    "AppImage only: on startup, check GitHub for a newer release and notify (the tray's 'Check "
-    "for updates automatically' toggles this too).":
-        "Nur AppImage: beim Start auf GitHub nach einer neuen Version sehen und Bescheid geben "
-        "(auch im Tray-Menü schaltbar).",
-    "A colour, the name of a supplied picture, or the path of your own (480x272).":
-        "Eine Farbe, der Name eines mitgelieferten Bildes oder der Pfad eines eigenen (480x272).",
     # themes, device view
     "Theme": "Aussehen", "Device": "Gerät", "Knob %d": "Regler %d", "Button %d": "Taste %d",
     "What the knob controls. The tracks from XLR to Optical are mixed inside the device, with their own "
@@ -199,37 +171,13 @@ DE = {
         "am Rand beschnitten. PNG, JPG, WebP, BMP oder GIF (ohne Animation). Angezeigt werden 256 "
         "Farben, weiche Verläufe können daher Stufen zeigen. Auf dunklen, ruhigen Bildern bleiben "
         "Namen und Symbole gut lesbar, unten liegen die Tasten darüber.",
-    "Colour of the marker on the bar.": "Farbe der Markierung am Balken.",
-    "Colour of the bar behind the current level.": "Farbe des Balkens hinter dem Pegel.",
     "Brightness is set with the button on the back of the device.":
         "Die Helligkeit stellst du mit der Taste auf der Geräterückseite ein.",
-    "Hercules Stream 200 XLR — extra controls": "Hercules Stream 200 XLR – weitere Bedienelemente",
-    "These are the right-side additions only. The 4 main dials and action buttons are set per page "
-    "in the page tabs. Set what each button does and which audio lane the headphone dial controls. "
-    "mute:all switches every track in the device; link and creator/audience also keep their "
-    "built-in function.":
-        "Hier geht es nur um die rechte Seite. Die 4 Regler und Tasten stellst du je Seite in den "
-        "Seiten-Reitern ein. mute:all schaltet alle Spuren im Gerät stumm. Link und "
-        "Creator/Audience behalten zusätzlich ihre feste Funktion.",
-    "Poll rate (Hz)": "Abfragen pro Sekunde",
-    "Right-side buttons  (set what a press does)": "Tasten rechts  (was ein Druck auslöst)",
-    "Headphone dial  (set which audio lane it controls)": "Kopfhörerregler  (was er steuert)",
-    "Button": "Taste", "Dial": "Regler", "Lane (audio match)": "Quelle", "Invert": "Umkehren",
+    "Invert": "Umkehren",
     "Speaker": "Lautsprecher", "Mute": "Stumm", "Link": "Link", "Next page": "Nächste Seite",
     "Creator / Audience": "Creator / Audience", "Headset": "Kopfhörer",
-    "Action = what a button press does (mute a lane / run a command / switch page / none). The "
-    "headphone dial drives its lane's volume.":
-        "Aktion = was ein Druck auslöst (stumm schalten / Befehl / Seite wechseln / nichts). Der "
-        "Kopfhörerregler stellt die Lautstärke seiner Quelle.",
-    "● Hercules connected": "● Hercules verbunden",
-    "● Hercules not connected": "● Hercules nicht angeschlossen",
-    "● Software is not running": "● Software läuft nicht",
-    "Live panel preview": "Vorschau der Anzeige",
-    "Left pair: what you hear (Creator). Right pair: what your stream hears (Audience). A program "
-    "has one pair. The white line beside a pair is its volume. The levels shown here are examples.":
-        "Linkes Paar: was du hörst (Creator). Rechtes Paar: was dein Stream hört (Audience). Ein "
-        "Programm hat nur ein Paar. Die weiße Linie daneben ist die Lautstärke. Die Pegel hier "
-        "sind Beispiele.",
+    "Hercules connected": "Hercules verbunden", "Hercules not connected": "Hercules nicht angeschlossen",
+    "Software is not running": "Software läuft nicht",
     "preview error: %s": "Fehler in der Vorschau: %s",
     "Revert": "Verwerfen", "Close": "Schließen",
     "Save": "Speichern",
@@ -263,7 +211,7 @@ DE = {
     "Sound settings": "Toneinstellungen", "Your Hercules is ready": "Dein Hercules ist bereit",
     "Please select these two devices in the sound settings of Linux:":
         "Bitte wähle in den Toneinstellungen von Linux diese beiden Geräte:",
-    "Output": "Ausgabe", "Input": "Eingabe", "selected": "gewählt", "please select": "bitte wählen",
+    "Input": "Eingabe", "selected": "gewählt", "please select": "bitte wählen",
     "In Discord, select %s as microphone too.": "Wähle auch in Discord %s als Mikrofon.",
     "The input \"Multichannel\" is not only your microphone: it also carries games and system sound.":
         "Die Eingabe „Multichannel“ (Mehrkanal) ist nicht nur dein Mikrofon: Darin stecken auch Spiele "
@@ -299,8 +247,6 @@ DE = {
         "Die udev-Regel ist installiert, aber %s ist noch nicht erreichbar.\nBitte aus- und wieder "
         "einstecken, dann Ja wählen.",
     # tray
-    "Hercules connected": "Hercules verbunden",
-    "Hercules not connected": "Hercules nicht angeschlossen",
     "%s — version %s": "%s – Version %s", "Configure…": "Einstellungen…",
     "Edit config file: %s": "Datei bearbeiten: %s", "Start at login": "Beim Anmelden starten",
     "Check for updates automatically": "Automatisch nach Updates suchen",
@@ -357,6 +303,12 @@ DE = {
     "Back to the settings": "Zurück zu den Einstellungen",
     "Headphone symbol: the mix you hear": "Kopfhörersymbol: der Mix, den du hörst",
     "Always keep this window in front": "Dieses Fenster immer im Vordergrund",
+    # compact view of the streamer mode
+    "Mute everything": "Alles stummschalten",
+    "Other view: large, lying, upright": "Andere Ansicht: groß, liegend, stehend",
+    "Compact view:": "Kompakte Ansicht:",
+    "Page on the device": "Seite am Gerät",
+    "Which pages the small view of the streamer mode shows, several at once if you like. The symbol beside the padlock changes the view.": "Welche Seiten die kleine Ansicht im Streamer-Modus zeigt, auf Wunsch mehrere zugleich. Das Symbol neben dem Schloss wechselt die Ansicht.",
 }
 
 

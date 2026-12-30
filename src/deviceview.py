@@ -1,4 +1,4 @@
-"""deviceview.py — the Stream 200 XLR as a picture to click on (config editor, all themes but Retro).
+"""deviceview.py — the Stream 200 XLR as a picture to click on (config editor).
 
 A place on the device is a tuple: ("knob", 0-3), ("button", 0-3) or ("side", name of the control).
 """
@@ -23,6 +23,7 @@ SIDE = {"mute": (516, 66, 648, 126), "link": (516, 132, 579, 192), "page": (585,
         "creator": (516, 198, 648, 338)}                   # ends with the display
 DIAL, DIAL_R = (582, 419.5), 62.5                          # as high as the knobs and buttons together
 
+FORM = (74, 520)                                           # beside it when locked: another view
 LOCK = (40, 520)                                           # the padlock at the bottom left
 BAR_TOP, BAR_H = 78, 120                                   # level bars on the display
 RED = "#ff5252"
@@ -103,6 +104,15 @@ def knob(th, percent, muted):
     return p.done()
 
 
+def frame(th, w, h, r, colour):
+    """The edge of a button that is on, with the corners of the button (_Pen.box)."""
+    p = _Pen(th, (w, h), "#000000")
+    p.box((0, 0, w, h), r, None, "#ffffff", 2.5)
+    im = Image.new("RGB", p.size, colour)
+    im.putalpha(p.done().convert("L"))
+    return im
+
+
 def phones(th):
     """Small headphones on a side button: this mix is the one you hear."""
     p = _Pen(th, (24, 21), mix(th.device, "#ffffff", .07))
@@ -110,6 +120,59 @@ def phones(th):
     for x in (5.5, 18.5):
         p.line([(x, 11), (x, 17)], "#d8d8e0", 4)
     return p.done()
+
+
+def speaker(p, x, y, ink, accent):
+    p.d.polygon([(a * p.k, b * p.k) for a, b in ((x - 14, y - 5), (x - 7, y - 5), (x + 2, y - 13), (x + 2, y + 13),
+                                                  (x - 7, y + 5), (x - 14, y + 5))], fill=ink)
+    p.arc(x + 1, y, 12, -50, 50, ink, 2)
+    p.line([(x - 16, y + 14), (x + 16, y - 14)], accent, 3)
+
+
+def _person(p, x, y, size, ink, ground=None):
+    p.disc(x, y, 6 * size, ground, ink, 2)
+    p.arc(x, y + 20 * size, 11 * size, 180, 0, ink, 2)
+    p.line([(x - 11 * size + 1, y + 20 * size), (x + 11 * size - 1, y + 20 * size)], ink, 2)
+
+
+def one_person(p, x, y, ink):
+    """Creator: one person and a microphone."""
+    _person(p, x - 10, y, 1.1, ink)
+    p.box((x + 6, y + 3, x + 13, y + 14), 4, ink)
+    p.line([(x + 9.5, y + 14), (x + 9.5, y + 22)], ink, 2)
+    p.line([(x + 5, y + 22), (x + 14, y + 22)], ink, 2)
+
+
+def group(p, x, y, ink, ground):
+    """Audience."""
+    _person(p, x - 14, y - 2, .75, ink)
+    _person(p, x + 14, y - 2, .75, ink)
+    p.box((x - 11, y + 3, x + 11, y + 23), 0, ground)
+    _person(p, x, y, 1.1, ink, ground)
+
+
+def padlock(p, x, y, ink, shift=0):
+    """shift = open: the shackle is beside the body"""
+    p.arc(x + shift, y - 4, 5.5, 180, 0, ink, 2.2)
+    p.line([(x - 5.5 + shift, y - 4), (x - 5.5 + shift, y)], ink, 2.2)
+    if not shift:
+        p.line([(x + 5.5, y - 4), (x + 5.5, y)], ink, 2.2)
+    p.box((x - 8, y - 1, x + 8, y + 11), 3, ink)
+
+
+def shapes(p, x, y, ink):
+    """Lying and upright: changes the view of the streamer mode."""
+    p.box((x - 10, y + 2, x + 10, y + 10), 2, None, ink, 2)
+    p.box((x - 10, y - 11, x - 2, y - 1), 2, None, ink, 2)
+    p.line([(x + 2, y - 9), (x + 8, y - 9), (x + 8, y - 2)], ink, 2)
+
+
+def colour_of(spec):
+    """First colour of a name, #rrggbb or a gradient, as #rrggbb."""
+    try:
+        return mix(spec[0] if isinstance(spec, list) else str(spec).split(",")[0].strip(), "#000000", 0)
+    except Exception:
+        return "#808080"
 
 
 def body(th, place):
@@ -135,11 +198,7 @@ def body(th, place):
         on = lit("side", name)
         p.box(area, 9, face, th.accent if on else edge, 3 if on else 1.5)
     # own simple symbols: speaker crossed out, chain, pages
-    x, y = 582, 96
-    p.d.polygon([(a * p.k, b * p.k) for a, b in ((x - 14, y - 5), (x - 7, y - 5), (x + 2, y - 13), (x + 2, y + 13),
-                                                  (x - 7, y + 5), (x - 14, y + 5))], fill=ink)
-    p.arc(x + 1, y, 12, -50, 50, ink, 2)
-    p.line([(x - 16, y + 14), (x + 16, y - 14)], th.accent, 3)
+    speaker(p, 582, 96, ink, th.accent)
     x, y = 547.5, 162
     if p.block:
         for j, row in enumerate(PIXEL_CHAIN):
@@ -155,19 +214,8 @@ def body(th, place):
     p.box((612, 148, 627, 169), 3, face, ink, 2)               # the front sheet is at the top right
     p.line([(582, 216), (582, 320)], edge, 1.5)
 
-    def person(x, y, size, ground=None):
-        p.disc(x, y, 6 * size, ground, ink, 2)
-        p.arc(x, y + 20 * size, 11 * size, 180, 0, ink, 2)
-        p.line([(x - 11 * size + 1, y + 20 * size), (x + 11 * size - 1, y + 20 * size)], ink, 2)
-
-    person(545, 246, 1.1)                                  # creator: one person and a microphone
-    p.box((561, 249, 568, 260), 4, ink)
-    p.line([(564.5, 260), (564.5, 268)], ink, 2)
-    p.line([(560, 268), (569, 268)], ink, 2)
-    person(601, 245, .75)                                  # audience: a group
-    person(629, 245, .75)
-    p.box((604, 250, 626, 270), 0, face)
-    person(615, 247, 1.1, face)
+    one_person(p, 555, 246, ink)
+    group(p, 615, 247, ink, face)
     on = lit("side", "headset")
     p.arc(*DIAL, DIAL_R, 122, 58, th.accent if on else "#c4c4cc", 9)
     p.disc(*DIAL, DIAL_R - 20, face, edge, 1.5)
@@ -179,6 +227,8 @@ def body(th, place):
 
 
 class DeviceView(tk.Canvas):
+    BAR_END = 48                                           # the page bar is above this
+
     def __init__(self, parent, th, choose, page, add, menu, drop):
         """Called on a click: choose(place), page(index), add() and menu(x, y) for the page shown.
         drop((page, place), (page, place), copy) after dragging a knob or button onto another."""
@@ -189,7 +239,7 @@ class DeviceView(tk.Canvas):
         self.chips = []                                    # (x0, x1, page, "add", "menu", "back" or "on")
         self.first, self.seen, self.shown = 0, None, None  # first page in the bar, (pages, page) it was made for
         self.locked = None                                 # locked: operate("button", "act1", "press") and so on
-        self.toggle = lambda: None                         # a click on the padlock
+        self.toggle = self.form = lambda: None             # a click on the padlock, on the symbol beside it
         self.text = self.over = None                       # shown at the bottom instead of the name
         self.pressed = self.turning = self.wheel = None
         self.now, self.last = [None] * 4, None             # volumes per knob: [creator, audience] or [program]
@@ -198,6 +248,7 @@ class DeviceView(tk.Canvas):
         self.linked = False                                # the knobs here change both
         self.phones = ImageTk.PhotoImage(phones(th), master=self)
         self.knob = lru_cache(maxsize=256)(lambda *a: ImageTk.PhotoImage(knob(th, *a), master=self))
+        self.frame = lru_cache(maxsize=32)(lambda *a: ImageTk.PhotoImage(frame(th, *a), master=self))
         for event, step in (("<Button-4>", -1), ("<Button-5>", 1)):
             self.bind(event, lambda e, s=step: self._wheel(e, s))
         self.bind("<Button-1>", self._click)
@@ -209,9 +260,9 @@ class DeviceView(tk.Canvas):
     def _move(self, e):
         hit = self._at(e.x, e.y)
         self.configure(cursor="hand2" if hit and (not self.locked or hit != ("side", "headset")) else "")
-        self._over(hit)
+        self._over(hit, e)
 
-    def _over(self, hit):
+    def _over(self, hit, e=None):
         """Explains the padlock while the pointer is on it."""
         if hit != self.over:
             self.over = hit
@@ -221,6 +272,8 @@ class DeviceView(tk.Canvas):
         text = self.text
         if self.over == ("lock", 0):
             text = T("Back to the settings") if self.locked else T("Streamer mode: use the device from here")
+        elif self.over == ("form", 0):
+            text = T("Other view: large, lying, upright")
         elif self.locked and self.over == ("side", "creator"):
             text = T("Headphone symbol: the mix you hear")
         self.itemconfigure("line", text=text or "STREAM 200 XLR", fill=self.th.accent if text else "#8a8a96")
@@ -231,7 +284,7 @@ class DeviceView(tk.Canvas):
         self._line()
 
     def _wheel(self, e, step):
-        if e.y <= 48:
+        if e.y <= self.BAR_END:
             self._scroll(step)
         elif self.locked:
             hit = self._at(e.x, e.y)
@@ -263,14 +316,21 @@ class DeviceView(tk.Canvas):
             self.locked("set", c, [v if k in self._mine(c) else None for k, v in enumerate(levels)])
             self.live(*self.last)
 
-    def _virtual(self, what, x):
+    def wrap(self, send):
+        """The picture shows one page: nothing to translate."""
+        return send
+
+    def _audience(self, e):
+        return e.x >= 582
+
+    def _virtual(self, what, e):
         """The device switches these two only by itself. Here they choose what the knobs of the picture change."""
         if self.heard is None:
             return
         if what == "link":
             self.linked = not self.linked
         else:
-            self.mix = int(x >= 582)
+            self.mix = int(self._audience(e))
         self.live(*self.last)
 
     def release(self):
@@ -296,7 +356,7 @@ class DeviceView(tk.Canvas):
         elif hit != ("side", "headset"):
             self.pressed = "act%d" % (what + 1) if kind == "button" else what
             if what in ("link", "creator"):
-                self._virtual(what, e.x)
+                self._virtual(what, e)
             self.locked("button", self.pressed, "press")
 
     def _turn(self, e):
@@ -316,6 +376,16 @@ class DeviceView(tk.Canvas):
         if pressed:
             self.locked("button", pressed, "release")
 
+    def _turned(self, c, vol):
+        """What knob c was turned to here, until the device reports it. Else None."""
+        turned, until = self.set.get(c, (None, None))
+        if not turned or not vol or len(turned) != len(vol):
+            return None
+        if until and (time.monotonic() > until or all(abs(a - b) <= 1 for a, b in zip(turned, vol))):
+            del self.set[c]
+            return None
+        return turned
+
     def live(self, state, programs):
         """What the device shows now: bars, volumes, mutes. `state` as sent by livelink.Server or None.
         programs = per knob whether it is a program, with one pair of bars in the middle."""
@@ -334,14 +404,11 @@ class DeviceView(tk.Canvas):
             bars, vol = s["bars"][c], s["vol"][c]
             self.now[c] = vol
             mine = 0 if program or not self.mix else 1     # the bars the knob belongs to
-            turned, until = self.set.get(c, (None, None))
-            if turned and vol and len(turned) == len(vol):
-                if until and (time.monotonic() > until or all(abs(a - b) <= 1 for a, b in zip(turned, vol))):
-                    del self.set[c]
-                else:
-                    vol = turned
-                    self.create_text(DISPLAY[0] + 60 + 120 * c, KNOB_Y, text=str(vol[mine]), fill="#ffffff",
-                                     font=self.th.font(11, "bold"), tags=("live", "value"))
+            turned = self._turned(c, vol)
+            if turned:
+                vol = turned
+                self.create_text(DISPLAY[0] + 60 + 120 * c, KNOB_Y, text=str(vol[mine]), fill="#ffffff",
+                                 font=self.th.font(11, "bold"), tags=("live", "value"))
             off = s["muted"][c]
             if vol:
                 self.create_image(DISPLAY[0] + 60 + 120 * c, KNOB_Y, tags="live",
@@ -364,24 +431,29 @@ class DeviceView(tk.Canvas):
         for c in range(4):
             self.itemconfigure("number%d" % c, fill=RED if s["red"] >> c & 1 else "#d8d8e0")
         if s["all"]:
-            x0, y0, x1, y1 = SIDE["mute"]
-            self.create_rectangle(x0 + 3, y0 + 3, x1 - 3, y1 - 3, outline=RED, width=2, tags="live")
+            self._mark(SIDE["mute"], RED)
         for k in (0, 1):
             self.itemconfigure("mix%d" % k, fill=self.th.accent if self.mix is not None and (
                 self.linked or self.mix == k) else "#d8d8e0")
         if self.heard is not None:
             self.create_image((549, 615)[self.heard], 317, image=self.phones, tags="live")
         if self.linked:
-            x0, y0, x1, y1 = SIDE["link"]
-            self.create_rectangle(x0 + 3, y0 + 3, x1 - 3, y1 - 3, outline=self.th.accent, width=2, tags="live")
+            self._mark(SIDE["link"], self.th.accent)
         if s["head"]:
             r = DIAL_R - 4.5
             self.create_arc(DIAL[0] - r, DIAL[1] - r, DIAL[0] + r, DIAL[1] + r, start=238, style="arc", width=5,
                             extent=-2.96 * s["head"], outline=self.th.accent, tags="live")
 
+    def _mark(self, box, colour, r=9):
+        """The button in this box is on."""
+        x0, y0, x1, y1 = map(round, box)
+        self.create_image(x0, y0, anchor="nw", image=self.frame(x1 - x0, y1 - y0, r, colour), tags="live")
+
     def _at(self, x, y):
         if (x - LOCK[0]) ** 2 + (y - LOCK[1]) ** 2 <= 256:
             return "lock", 0
+        if self.locked and (x - FORM[0]) ** 2 + (y - FORM[1]) ** 2 <= 256:
+            return "form", 0
         if 10 <= y <= 42:
             return next((("chip", n) for x0, x1, n in self.chips if x0 <= x <= x1), None)
         return place_at(x, y)
@@ -438,6 +510,8 @@ class DeviceView(tk.Canvas):
         hit = self._at(e.x, e.y)
         if hit and hit[0] == "lock":
             self.toggle()
+        elif hit and hit[0] == "form":
+            self.form()
         elif self.locked:
             self._use(e)
         elif hit and hit[0] == "chip":
@@ -531,14 +605,12 @@ class DeviceView(tk.Canvas):
             box = [DISPLAY[0] + c * 120 + 2, DISPLAY[1] + y0, DISPLAY[0] + c * 120 + 117, DISPLAY[1] + y1]
             d.rounded_rectangle(box, th.radius, outline=th.accent, width=2)
         p = _Pen(th, (32, 32), th.device)
-        ink = th.accent if self.locked else "#d8d8e0"
-        shift = 0 if self.locked else 6                    # open: the shackle is beside the body
-        p.arc(16 + shift, 12, 5.5, 180, 0, ink, 2.2)
-        p.line([(10.5 + shift, 12), (10.5 + shift, 16)], ink, 2.2)
-        if self.locked:
-            p.line([(21.5, 12), (21.5, 16)], ink, 2.2)
-        p.box((8, 15, 24, 27), 3, ink)
+        padlock(p, 16, 16, th.accent if self.locked else "#d8d8e0", 0 if self.locked else 6)
         im.paste(p.done(), (LOCK[0] - 16, LOCK[1] - 16))
+        if self.locked:
+            p = _Pen(th, (32, 32), th.device)
+            shapes(p, 16, 16, "#d8d8e0")
+            im.paste(p.done(), (FORM[0] - 16, FORM[1] - 16))
         # pages: one field each, + for a new one, ⋯ to rename or delete
         font = th.font(10, "bold")
         self.delete("all")

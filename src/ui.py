@@ -99,6 +99,7 @@ def selftest():
                 ok = False
     print("  config.example.toml: pages, colours, icons, lanes checked")
     import i18n
+    import levels
     import livelink
     import mutes
     import panel
@@ -109,6 +110,7 @@ def selftest():
     ok = themes.selftest() and ok
     ok = mutes.selftest() and ok
     ok = livelink.selftest() and ok
+    ok = levels.selftest() and ok
     ok = actions.selftest() and ok
     import updates
     ok = updates.selftest() and ok

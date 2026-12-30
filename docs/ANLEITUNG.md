@@ -76,12 +76,12 @@ Klick auf das Symbol im Tray, dann **Einstellungen…**.
 - Änderungen erscheinen sofort am Gerät. **Speichern** behält sie, **Verwerfen** holt den gespeicherten Stand zurück.
 - **Quelle:** `hw:…` ist eine Spur im Gerät. Ein Programmname wie `spotify`, `browser` oder `default` wird unter
   Linux geregelt. Mehrere Namen trennst du mit `|`.
-- **Aussehen** (oben rechts) ändert die Fenster; „Retro“ ist die schlichte Ansicht mit Tabellen.
+- **Aussehen** (oben rechts) ändert das Fenster.
 - **Hintergrund:** Farbe, eines der 12 mitgelieferten Bilder oder ein eigenes, am besten 480 × 272 Pixel.
 - **Profile:** **Neu…** legt eine Kopie an. Ein Profil gilt, sobald du es auswählst.
 - **Auf Standard zurücksetzen** gibt es nur beim Profil Default. Der alte Stand bleibt als `config.toml.bak`.
 
-Beim Anmelden startet die Software nur, wenn du das im Tray-Menü einschaltest.
+Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder im Tray-Menü einschaltest.
 
 ## Aktionen für Tasten
 
@@ -113,8 +113,15 @@ gewählten Mix, das Gerät übernimmt sie beim Loslassen. Graue Balken sind stum
 Ein kleines Kopfhörersymbol zeigt den Mix, den du hörst. Der, die LEDs und die Regler am Gerät lassen sich nur dort
 umschalten. Drückst du dort Creator/Audience, wechselt das Fenster mit.
 
-Für „Optisch“ gibt es keinen Pegel. Ein zweiter Klick auf das Schloss holt die Einstellungen zurück. Im Theme Retro
-gibt es das Schloss nicht.
+Für „Optisch“ gibt es keinen Pegel. Ein zweiter Klick auf das Schloss holt die Einstellungen zurück.
+
+**Kompakt:** Das Symbol neben dem Schloss wechselt die Ansicht: groß, liegende Leiste, stehende Leiste. In der Leiste ist
+der Ring am Regler die Lautstärke, die zwei Halbkreise innen sind die Pegel (links Creator, rechts Audience). Namen
+erscheinen beim Überfahren. Unter **Einstellungen** wählst du bei **Kompakte Ansicht**, welche Seiten die Leiste zeigt,
+auch mehrere zugleich.
+
+**Pegel nach dem Einschalten:** Das Gerät vergisst seine Pegel ohne Strom. Die Software merkt sie sich und stellt sie nach
+dem Einschalten wieder her. Stummschaltungen bleiben, wie sie sind.
 
 Beim Start öffnet sich das Fenster so, wie du es zuletzt genutzt hast, im Streamer-Modus oder nicht. Schließt du es, läuft die
 Software im Tray weiter. Unter **Einstellungen** lässt sich das Fenster immer im Vordergrund halten.

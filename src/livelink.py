@@ -38,6 +38,7 @@ class Server(threading.Thread):
         self.q = queue.Queue()                   # lists from the window, see _Daemon.remote
         self.state = None                        # dict: page, vol, muted, red, all, mix, head
         self.wanted = False                      # is a window connected?
+        self.pages = ()                          # more pages than the one on the device, ["show", [0, 2]]
         self.end = threading.Event()
         self.sock = None
         try:
@@ -68,15 +69,24 @@ class Server(threading.Thread):
             except ValueError:
                 continue
             if isinstance(msg, list) and len(msg) >= 2:
-                if msg[0] == "button":
-                    (client["held"].add if msg[-1] == "press" else client["held"].discard)(str(msg[1]))
+                if msg[0] == "show":
+                    if isinstance(msg[1], list):
+                        self.pages = tuple(p for p in msg[1][:16] if type(p) is int and p >= 0)
+                    continue
+                if msg[0] == "button" and len(msg) > 2:
+                    key = str(msg[1]), msg[3] if len(msg) > 3 and type(msg[3]) is int else None
+                    (client["held"].add if msg[2] == "press" else client["held"].discard)(key)
                 self.q.put(msg)
         return bool(data) and len(client["rest"]) < 4096
 
     def message(self, peaks):
+        """peaks(page) with None = the page on the device."""
+        def bars(s, page):
+            return [None if not v else [bar(p, x) if not m >> k & 1 else 0 for k, x in enumerate(v)]
+                    for p, v, m in zip(peaks(page), s["vol"], s["muted"])]
         s = dict(self.state)
-        s["bars"] = [None if not v else [bar(p, x) if not m >> k & 1 else 0 for k, x in enumerate(v)]
-                     for p, v, m in zip(peaks, s["vol"], s["muted"])]
+        s["bars"] = bars(s, None)
+        s["more"] = {str(p): dict(m, bars=bars(m, p)) for p, m in (s.get("more") or {}).items()}
         return json.dumps(s, separators=(",", ":")).encode() + b"\n"
 
     def run(self):
@@ -99,7 +109,7 @@ class Server(threading.Thread):
                     meter = self.meter()
                 if clients and self.state and time.monotonic() >= due:
                     due = time.monotonic() + RATE
-                    text = self.message(meter.peaks())
+                    text = self.message(meter.peaks)
                     for c in clients:
                         try:
                             if c.send(text) != len(text):
@@ -109,10 +119,11 @@ class Server(threading.Thread):
                         except OSError:
                             gone.append(c)
                 for c in set(gone):
-                    for name in clients.pop(c)["held"]:      # closed with a button held down
-                        self.q.put(["button", name, "release"])
+                    for name, page in clients.pop(c)["held"]:      # closed with a button held down
+                        self.q.put(["button", name, "release"] + ([] if page is None else [page]))
                     c.close()
                 if meter and not clients:
+                    self.pages = ()
                     meter.stop()
                     meter = None
         except Exception as e:                   # never costs the sound
@@ -200,7 +211,7 @@ def selftest():
     log = []
 
     class Meter:
-        def peaks(self): return [1.0, 0.1, None, 1.0]
+        def peaks(self, page): return [1.0, 0.1, None, 1.0] if page is None else [0.1] * 4
         def stop(self): log.append("stop")
 
     def until(what):
@@ -214,17 +225,24 @@ def selftest():
         os.environ["XDG_RUNTIME_DIR"] = d
         try:
             s = Server(lambda: log.append("start") or Meter())
-            s.state = {"page": 1, "vol": [[100, 0], [100], None, [100, 100]], "muted": [0, 0, 0, 2]}
+            s.state = {"page": 1, "vol": [[100, 0], [100], None, [100, 100]], "muted": [0, 0, 0, 2],
+                       "more": {0: {"vol": [None, None, None, [100]], "muted": [0] * 4}}}
             s.start()
             time.sleep(.1)
             ok = not log and os.stat(path()).st_mode & 0o777 == 0o600
             c = Client()
             m = until(c.poll)
             ok = ok and m and m["page"] == 1 and m["bars"] == [[100, 0], [67], None, [100, 0]] and c.connected
+            ok = ok and m["more"]["0"]["bars"] == [None, None, None, [67]]
+            c.send("show", [0, 2, "x", -1])
+            ok = ok and until(lambda: s.pages == (0, 2))
             c.send("button", "act1", "press")
             ok = ok and s.q.get(timeout=3) == ["button", "act1", "press"]
-            c.close()                            # with the button held: it is let go
-            ok = ok and s.q.get(timeout=3) == ["button", "act1", "release"]
+            c.send("button", "act2", "press", 2)
+            ok = ok and s.q.get(timeout=3) == ["button", "act2", "press", 2]
+            c.close()                            # with the buttons held: they are let go
+            ok = ok and sorted((s.q.get(timeout=3) for _ in range(2)), key=str) == [
+                ["button", "act1", "release"], ["button", "act2", "release", 2]]
             ok = ok and until(lambda: log == ["start", "stop"] and not s.wanted)
             s.stop()
             s.join(3)

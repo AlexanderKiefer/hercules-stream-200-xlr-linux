@@ -76,12 +76,12 @@ Click the tray icon, then **Configure…**.
 - Changes appear on the device at once. **Save** keeps them, **Revert** goes back to the saved state.
 - **Match:** `hw:…` is a track in the device. A program name such as `spotify`, `browser` or `default` is
   controlled in Linux. Separate several names with `|`.
-- **Theme** (top right) changes the look of the window; "Retro" is the plain one with tables.
+- **Theme** (top right) changes the look of the window.
 - **Background:** a colour, one of the 12 supplied pictures or your own, ideally 480 × 272 pixels.
 - **Profiles:** **New…** makes a copy. A profile is in use as soon as you select it.
 - **Reset to default** exists only for the Default profile. The previous state stays as `config.toml.bak`.
 
-The software starts at login only if you switch that on in the tray menu.
+The software starts at login only if you switch that on under **Settings** or in the tray menu.
 
 ## Button actions
 
@@ -113,7 +113,14 @@ when you let go. Grey bars are muted. The headphone dial only works on the devic
 headphone symbol marks the mix you hear; that one, the lights and the knobs of the device are only switched on the device.
 Pressing Creator/Audience there switches the window too.
 
-There is no level for Optical. A second click on the padlock brings the settings back. The Retro theme has no padlock.
+There is no level for Optical. A second click on the padlock brings the settings back.
+
+**Compact:** the symbol beside the padlock changes the view: large, lying bar, upright bar. In the bar the ring of a knob is
+its volume, the two halves inside are the levels (left Creator, right Audience). Names appear when you point at something.
+Under **Settings**, **Compact view** chooses which pages the bar shows, several at once if you like.
+
+**Levels after switching on:** the device forgets its levels without power. The software remembers them and puts them back
+after the device was switched on. Mutes stay as they are.
 
 The window opens when the software starts, in streamer mode or not, as you last used it. Closing it leaves the software in the tray.
 Under **Settings** you can keep the window always in front.
