@@ -120,6 +120,8 @@ der Ring am Regler die Lautstärke, die zwei Halbkreise innen sind die Pegel (li
 erscheinen beim Überfahren. Unter **Einstellungen** wählst du bei **Kompakte Ansicht**, welche Seiten die Leiste zeigt,
 auch mehrere zugleich.
 
+![Kompakte Ansicht mit zwei Seiten](images/compact.png)
+
 **Pegel nach dem Einschalten:** Das Gerät vergisst seine Pegel ohne Strom. Die Software merkt sie sich und stellt sie nach
 dem Einschalten wieder her. Stummschaltungen bleiben, wie sie sind.
 

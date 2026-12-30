@@ -1,7 +1,8 @@
 """levels.py — remembers the track levels, because the Stream 200 XLR forgets them without power.
 
-Seen on 2026-12-30: 25 minutes after the PC was switched on, untouched, all tracks stood at 85 %
-(creator) and 71 % (audience). These values mean "fresh from the factory", they are never saved. The last
+Seen on 2026-12-30: untouched after the PC was switched on, the shown tracks stood at 85 % (creator) and 71 %
+(audience). After the next loss of power only the microphone differed from what was saved, so Optical, Music
+and Aux start at 0 for the creator. FACTORY means "has just got its power", it is never saved. The last
 levels are also put back when the device was connected anew since the last time, because a knob may have
 been turned before the software ran. Turned while only the software was closed: then the device is right.
 """
@@ -12,7 +13,7 @@ import time
 import paths
 
 N = 8
-FACTORY = 85, 71
+FACTORY = (85, 85, 0, 85, 85, 85, 0, 0), (71,) * N                 # creator, audience
 REST_S = 2.0                                   # a level is saved when it has stopped moving
 SAME_S = 10                                    # the clock may be corrected while the PC starts
 
@@ -23,7 +24,7 @@ def path():
 
 def fresh(levels):
     """The device has just got its power."""
-    return all(abs(v - f) <= 1 for mix, f in zip(levels, FACTORY) for v in mix)
+    return all(abs(v - f) <= 1 for mix, start in zip(levels, FACTORY) for v, f in zip(mix, start))
 
 
 def load():
@@ -86,14 +87,15 @@ def selftest():
     import tempfile
     global path
     old, sent = path, []
-    factory = ((85,) * N, (71,) * N)
+    factory = FACTORY
     mine = ((0, 85, 85, 90, 60, 70, 85, 85), (80, 71, 71, 71, 50, 71, 71, 71))
     turned = ((0,) + mine[0][1:3] + (40,) + mine[0][4:], mine[1])
 
     class M:
         def level(self, t, c, a):
             sent.append((t, c, a))
-    want = [(t, c if c != 85 else None, a if a != 71 else None) for t, (c, a) in enumerate(zip(*mine))]
+    want = [(t, *(v if v != f else None for v, f in zip(now, start)))
+            for t, (now, start) in enumerate(zip(zip(*mine), zip(*FACTORY)))]
     want = [w for w in want if w[1:] != (None, None)]
     with tempfile.TemporaryDirectory() as d:
         path = lambda: os.path.join(d, "levels.json")

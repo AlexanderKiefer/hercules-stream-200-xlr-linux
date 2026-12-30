@@ -32,12 +32,20 @@ operate it with the mouse.
 | 🔀 **Automatic routing** | Discord and games go to their own output when they start. Your default output is never changed. |
 | 🎙️ **Clean microphone** | `Hercules_XLR_Pure` carries only the XLR microphone, no game or system sound. |
 | 📺 **Streamer mode** | Only the device in the window: live levels, turn knobs, press buttons, always in front if you like. |
+| 📏 **Compact view** | The streamer mode as a small bar, lying or upright, with several pages at once. |
+| 💾 **Levels are kept** | The device forgets its levels without power, the software puts them back. |
 | 🖱️ **Editor with a picture** | Click a knob or button to set it up. Drag to swap, Ctrl and drag to copy. Changes appear on the device at once. |
 | ⌨️ **Button actions** | Mute, push to talk, solo, levels, media keys, sounds, websites, programs, commands, keyboard shortcuts, pages and profiles. |
 | 🎨 **Themes and display** | 8 themes, 12 backgrounds, or your own picture, icons, names and bar colours. |
 | 🗂️ **Pages and profiles** | As many pages as you need, and a profile for each occasion. |
 | 🌍 **Seven languages** | The program speaks English, German, French, Spanish, Brazilian Portuguese, Italian and Polish; the guides are in English and German. [Corrections are welcome](languages/README.md). |
 | ⬆️ **Updates** | One file, no installation. New versions are offered in the program and checked before use. |
+
+### Compact view
+
+![Compact view with two pages: icon, knob and button, live levels inside the knobs](docs/images/compact.png)
+
+The ring is the volume, the two halves inside are the live levels: left for you, right for your stream.
 
 ### Themes
 

@@ -119,6 +119,8 @@ There is no level for Optical. A second click on the padlock brings the settings
 its volume, the two halves inside are the levels (left Creator, right Audience). Names appear when you point at something.
 Under **Settings**, **Compact view** chooses which pages the bar shows, several at once if you like.
 
+![Compact view with two pages](images/compact.png)
+
 **Levels after switching on:** the device forgets its levels without power. The software remembers them and puts them back
 after the device was switched on. Mutes stay as they are.
 
