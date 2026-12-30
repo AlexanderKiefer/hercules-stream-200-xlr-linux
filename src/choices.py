@@ -27,7 +27,11 @@ OBS = [("obs:scene", "Scene", "monitor"), ("obs:record", "Recording", "record"),
        ("obs:source", "Source", "eye"), ("obs:filter", "Filter", "filter"), ("obs:media", "Audio file", "music"),
        ("obs:profile", "Profile", "profile"), ("obs:collection", "Collection", "pages")]
 OBS_SOURCES = [("obs:desktop", "Desktop", "volume"), ("obs:mic", "Mic/Aux", "mic"), ("obs:input", "Other", "sliders")]
-DISCORD = [("discord:mute", "Mic off", "mic-mute")]
+DISCORD = [("discord:mute", "Mic off", "mic-mute"), ("discord:deaf", "Sound off", "volume-mute"),
+           ("discord:channel", "Channel", "voice"), ("discord:leave", "Hang up", "stop"),
+           ("discord:mode", "Talk mode", "chat"), ("discord:user", "Member", "profile"),
+           ("discord:uservol", "Volume", "volume-up")]
+DISCORD_SOURCES = [("discord:output", "Output", "volume"), ("discord:input", "Mic", "mic"), ("discord:user", "Member", "profile")]
 SCHEMES = [a[0] for a in ACTIONS] + ["obs", "discord"]
 PAGES = [("next", "Next page", "arrow-right"), ("prev", "Previous page", "arrow-left")]
 PC = [("default", "Standard output"), ("mic", "Standard microphone"), ("browser", "Browser"),
@@ -62,7 +66,7 @@ def plugin(value):
 
 def source_tile(lane):
     """The field of a knob, "app" for programs."""
-    if lane.startswith("obs:"):
+    if lane.startswith(("obs:", "discord:")):
         return ":".join(lane.split(":")[:2])
     return lane if _name(lane, SOURCES) else "app"
 
@@ -74,6 +78,9 @@ def _name(value, table):
 def suggest_source(lane, tr=T):
     """(name, icon) for a knob."""
     row = _name(lane, SOURCES) or _name(lane, OBS_SOURCES)
+    if lane.startswith("discord:"):
+        name = obs.unpair(lane.partition(":")[2].partition(":")[2])[1]
+        return ("Discord", "voice") if lane == "discord:output" else (name[:12] or tr("Mic"), "profile" if name else "mic")
     if lane.startswith("obs:input:"):
         return lane[10:][:12], "sliders"
     if not lane:
@@ -122,7 +129,12 @@ def suggest_action(action, apps=None, pages=(), tr=T):
     if scheme == "profile":
         return arg[:16], "profile"
     if scheme == "discord":
-        return tr("Mic off"), "mic-mute"
+        row = _name(tile(action), DISCORD) or DISCORD[0]
+        arg, icon = arg.partition(":")[2], row[2]
+        if row[0] == "discord:uservol":
+            step, _, arg = arg.partition(":")
+            icon = {"+": "volume-up", "-": "volume-down"}.get(step[:1], "volume")
+        return obs.unpair(arg)[1][:16] or tr(row[1]), icon
     if scheme == "obs":
         row = _name(tile(action), OBS) or OBS[0]
         name = arg.partition(":")[2]

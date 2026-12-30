@@ -295,7 +295,7 @@ class Levels:
 
     def __init__(self, log=lambda *a: None):
         self.log = log
-        self.turn = 0
+        self.turn, self.hurry = 0, False
         self.sent = [None] * N           # None = the device may still show an older value
         self.marked = [None] * N
         self.missed = 0
@@ -304,10 +304,16 @@ class Levels:
         self.sent, self.marked = [None] * N, [None] * N
 
     def send(self, tr, values, seq, marks=(None,) * N):
-        """At most one frame per call, knobs in turn. None = not ours. Returns the next seq."""
+        """At most one frame per call, knobs in turn; every other one may be a mark that has moved out of
+        turn, so that it keeps up with the knob and the bars go on. None = not ours. Returns the next seq."""
         if self.missed >= 3:
             return seq
-        i, self.turn = self.turn, (self.turn + 1) % N
+        moved = [k for k in range(N) if marks[k] is not None and marks[k] != self.marked[k]]
+        self.hurry = bool(moved) and not self.hurry
+        if self.hurry:
+            i = min(moved, key=lambda k: (k - self.turn) % N)
+        else:
+            i, self.turn = self.turn, (self.turn + 1) % N
         done, v, build = self.marked, marks[i], mark_frame
         if v is None or v == done[i]:
             done, v, build = self.sent, values[i], level_frame
@@ -375,6 +381,10 @@ def selftest(cfg):
     for _ in range(12):
         lv.send(t, [None, 50, 0, None], 1)
     ok = ok and [(f[16], f[60]) for f in t.out] == [(1, 50), (2, 0)]      # changes only
+    t, lv = Fake(), Levels()
+    for k in range(32):                          # knob 4 is turned while all bars move
+        lv.send(t, [k] * N, 1, [None, None, None, 99 - k])
+    ok = ok and [f[12] for f in t.out[::2]] == [0x40] * 16 and {f[16] for f in t.out[1::2]} == set(range(N))
     t = Fake(limit=0)
     for k in range(40):
         lv.send(t, [k] * N, 1)

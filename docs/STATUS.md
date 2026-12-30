@@ -33,6 +33,7 @@ What was verified on hardware (SteamOS). Update it after every device test.
 | Pin: the device keeps its page | on the device |
 | OBS: sources, filters, media, profiles, collections, volume on the knobs | works (OBS 33.0.3 on Windows) |
 | OBS: a running stream | simulated only |
-| Discord: sign-in, muting yourself with a button | on the device, with Discord as Flatpak on SteamOS |
+| Discord: sign-in, muting yourself, sound off, channels, hanging up, talk mode, volumes of output and microphone on the knobs | on the device, with Discord as Flatpak on SteamOS |
+| Discord: muting members and their volume | simulated only |
 | Discord: renewing the permission after days | simulated only |
 | Other distributions | not verified |

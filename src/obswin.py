@@ -28,17 +28,24 @@ def listen(widget, call):
     call()
 
 
-def _tell_all():
-    ears[:] = [e for e in ears if e[0].winfo_exists()]
+def _there(widget):
+    try:
+        return widget.winfo_exists()
+    except tk.TclError:                          # its whole window is closed
+        return False
+
+
+def tell_all():
+    ears[:] = [e for e in ears if _there(e[0])]
     for _, call in list(ears):
         call()
 
 
-def tell(what="obs"):
+def tell(what="obs", news="changed"):
     """The running software reads obs.json (or discord.json) again."""
     link = livelink.Client()
     link.poll()                                  # connects
-    link.send(what, "changed")
+    link.send(what, news)
     link.close()
 
 
@@ -123,7 +130,7 @@ class Settings(Fold):
                 pass
             elif state == "ok":
                 last.update(found, state="ok")
-                _tell_all()
+                tell_all()
             else:                                # it changes its scenes just now
                 self.seen, self.later = None, 4
         self.later = max(0, self.later - 1)
@@ -137,7 +144,7 @@ class Settings(Fold):
             if now[0] == "password":             # to type another one
                 self.on = False
             last.update(obs.NOTHING, state=now[0])
-            _tell_all()
+            tell_all()
 
     def asking(self):
         return self.got is not None and not self.got
@@ -179,7 +186,7 @@ class Settings(Fold):
         self.seen, self.got = None, None         # an answer on its way does not count any more
         self.client.reload()
         self.changed()
-        _tell_all()
+        tell_all()
 
 
 def note(parent, ui, text=None):

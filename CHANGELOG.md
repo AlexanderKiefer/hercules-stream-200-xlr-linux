@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **Discord on a button:** mute and unmute your microphone in Discord itself, so that the others see it, too. The button
-  follows Discord and is red while you are muted. It needs an application of your own at Discord, set it up under **Plugins**.
+- **Discord on buttons and knobs:** mute yourself in Discord itself, so that the others see it, too, switch its sound off,
+  join a voice channel, hang up, switch between voice activity and push to talk, mute a member or change its volume for yourself. Knobs set the
+  volume of Discord, of your microphone there and of single members. Buttons and knobs follow Discord. It needs an
+  application of your own at Discord, set it up under **Plugins**.
+
+### Changed
+- The volume marks of OBS and Discord on the display follow the knob at once.
 
 ## [1.7.0] - 2026-12-30
 

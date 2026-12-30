@@ -94,7 +94,7 @@ Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder
 | Webseite, Datei, Programm, Befehl | öffnen oder starten |
 | Kürzel | drückt Tasten wie eine Tastatur (braucht Zugriff auf `/dev/uinput`, unter SteamOS vorhanden) |
 | Seite, Profil | wechseln |
-| Discord | dein Mikrofon in Discord stumm schalten, siehe [Discord](#discord-auf-einer-taste) |
+| Discord | Mikrofon, Ton, Sprachkanal und mehr, siehe [Discord](#discord-auf-tasten-und-reglern) |
 | OBS | Szenen, Aufnahme, Stream, Quellen, Filter und mehr, siehe [OBS](#obs-auf-tasten-und-reglern) |
 
 Ziehen im Gerätebild tauscht zwei Regler oder zwei Tasten, auch auf eine andere Seite; mit **Strg** wird kopiert.
@@ -208,9 +208,9 @@ Adresse und Passwort stehen in `~/.config/hercules-stream/obs.json`, nur für di
 Passwort steht dort im Klartext, nimm also eins, das du sonst nirgends verwendest, etwa das von OBS erzeugte. Die
 Verbindung ist nicht verschlüsselt: nur im Heimnetz verwenden.
 
-## Discord auf einer Taste
+## Discord auf Tasten und Reglern
 
-**Mikro aus** schaltet dein Mikrofon in Discord selbst stumm, die anderen sehen das also auch. Discord erlaubt das nur mit
+Die Tasten und Regler wirken in Discord selbst, die anderen sehen also auch, wenn du stumm bist. Discord erlaubt das nur mit
 einer eigenen App. Sie ist kostenlos und einmal angelegt:
 
 1. In der Software **Plugins** öffnen, bei Discord auf **Einstellungen** und dann **Discord-Seite öffnen** drücken.
@@ -220,13 +220,29 @@ einer eigenen App. Sie ist kostenlos und einmal angelegt:
 4. Die **Anwendungs-ID** (auch „Client ID“) von dort in die Software kopieren und **Verbinden** drücken.
 5. In Discord erscheint eine Nachfrage: **Autorisieren**.
 
-Danach unter **Gerät → Tasten** bei **Aktionen von: Discord** das Feld **Mikro aus** auf eine Taste ziehen. Die Taste ist rot,
-solange du in Discord stumm bist, und folgt auch, wenn du es dort umstellst.
+Danach unter **Gerät → Tasten** bei **Aktionen von: Discord** ein Feld auf eine Taste ziehen:
 
-**Achtung:** Endet die Software, nimmt Discord die Stummschaltung zurück und dein Mikrofon ist dort wieder offen.
+| Feld | Was die Taste macht |
+|---|---|
+| Mikro aus | schaltet dich stumm, rot solange du stumm bist |
+| Ton aus | du hörst nichts mehr, rot solange der Ton aus ist |
+| Kanal | wechselt in diesen Sprachkanal, der nächste Druck verlässt ihn; grün solange du dort bist |
+| Auflegen | verlässt den Sprachkanal |
+| Modus | wechselt zwischen Sprachaktivierung und Push-to-Talk (grün) |
+| Mitglied | schaltet jemanden stumm, nur für dich |
+| Lautstärke | macht ein Mitglied lauter oder leiser, nur für dich |
+
+**Regler:** Unter **Regler** gibt es bei **Quellen von: Discord** die Lautstärke von Discord (**Ausgabe**), deinem Mikrofon dort
+(**Mikro**) und einem **Mitglied**. Drücken schaltet stumm. Die Regler gehen bis 100 %, auch wenn Discord selbst mehr erlaubt.
+
+Mitglieder kannst du auswählen, solange sie mit dir im selben Sprachkanal sind. Ist jemand nicht da, ist die Taste grau.
+Tasten und Regler folgen auch, wenn du in Discord etwas umstellst.
+
+**Achtung:** Endet die Software, nimmt Discord alles zurück, was sie dort eingestellt hat: Lautstärken, und auch dein Mikrofon
+ist wieder offen.
 
 Die Erlaubnis steht in `~/.config/hercules-stream/discord.json`, nur für dich lesbar und nicht in einem Profil. **Trennen**
-löscht sie dort.
+löscht sie dort. Im Profil stehen aber die Namen der gewählten Kanäle und Mitglieder.
 
 ## Wenn etwas nicht klappt
 

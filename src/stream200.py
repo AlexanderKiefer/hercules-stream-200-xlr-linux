@@ -226,6 +226,11 @@ def is_hw(lane):
     return (lane or "").strip().lower().startswith("hw:")
 
 
+def is_plugin(lane):
+    """Is this the volume of another program that has a connection of its own?"""
+    return (lane or "").strip().startswith(("obs:", "discord:"))
+
+
 def mix_levels(frame):
     """(creator, audience) track levels in percent from one telemetry frame."""
     def block(off):
@@ -567,6 +572,12 @@ class _Daemon:
         """The connection an action belongs to, None for those of this software."""
         return {"obs": self.obs, "discord": self.discord}.get(action.partition(":")[0])
 
+    def marks(self, page, read):
+        """Volume marks of a page. `read` are the ones read last, which is a few times a second; a plugin
+        knows its volumes at once, so the mark keeps up with the knob."""
+        return [max(0, min(100, int((p.lane(m) or {}).get("pct") or 0))) if m and (p := self._plugin(m)) else v
+                for m, v in zip(self._lanes(page), read)]
+
     def looks(self, page=None):
         """How the buttons look on the display, see panel.LOOKS."""
         return [p.look(b) if (p := self._plugin(b)) else "" for b in self._page_buttons(page)]
@@ -674,9 +685,10 @@ class _Daemon:
             self.worker.q.put(("mute", "mic:" + MIC_SOURCE))
         elif track:
             self.worker.q.put(("sinkmute", hw_sink(track)))
-        elif obs.is_obs(arg):
-            if self.obs:
-                self.obs.mute(arg)
+        elif is_plugin(arg):
+            p = self._plugin(arg)
+            if p:
+                (p.mute_lane if p is self.discord else p.mute)(arg)
         elif not is_hw(arg):
             self.worker.q.put(("mute", arg))
 
@@ -686,9 +698,10 @@ class _Daemon:
             if self.mutes and (self.levels or not relative):
                 t = HW_TRACKS[track]
                 self.mutes.level(t, *(max(0, min(100, self.levels[m][t] + n)) if relative else n for m in (0, 1)))
-        elif obs.is_obs(match):
-            if self.obs:
-                self.obs.volume(match, n, relative)
+        elif is_plugin(match):
+            p = self._plugin(match)
+            if p:
+                p.volume(match, n, relative)
         elif not is_hw(match):
             self.worker.q.put(("vol" if relative else "setvol", match, n))
 
@@ -723,9 +736,9 @@ class _Daemon:
         elif kind == "obs":                     # the window has changed obs.json
             if self.obs:
                 self.obs.reload()
-        elif kind == "discord":                 # and discord.json
+        elif kind == "discord":                 # and discord.json; or it wants to see the channels
             if self.discord:
-                self.discord.reload()
+                (self.discord.look_again if what == "look" else self.discord.reload)()
         elif kind == "page" and isinstance(what, int) and self.pages:
             self.page = what % len(self.pages)
         elif kind in ("push", "set") and what in range(N_LANES):
@@ -760,7 +773,7 @@ class _Daemon:
             if name in LANE_PUSHES:             # dial push -> mute that lane
                 lane = self._lanes(page)[LANE_PUSHES.index(name)]
                 if lane and not is_hw(lane):
-                    if obs.is_obs(lane):
+                    if is_plugin(lane):
                         self._mute(lane)
                     else:
                         self.worker.q.put(("mute", lane))
@@ -1012,11 +1025,11 @@ class _StatusAnzeige(_th.Thread):
                 try:
                     lanes = list(self.dmn._lanes())
                     snap = audio_snapshot()
-                    zust = [hw_state(m) if is_hw(m) else None if obs.is_obs(m) else lane_state(m, snap) if m else None
+                    zust = [hw_state(m) if is_hw(m) else None if is_plugin(m) else lane_state(m, snap) if m else None
                             for m in lanes]
                     with self.lock:
                         self.lanes, self.zust = lanes, zust
-                    self.pegel.setzen(["" if obs.is_obs(m) else m for m in lanes])
+                    self.pegel.setzen(["" if is_plugin(m) else m for m in lanes])
                 except Exception as e:
                     self.letzte = T("Read error: %s") % e
             try:
@@ -1238,8 +1251,8 @@ class _StummWaechter(_th.Thread):
             b[5:] if b[:5] in ("mute:", "hold:") and b[5:] != "all" and not device_bits(b[5:]) else ""
             for b in self.dmn._page_buttons(p)] for p in {page, *more}}
         every = {m for lanes in want.values() for m in lanes if m}
-        snap = audio.audio_snapshot() if any(not is_hw(m) and not obs.is_obs(m) for m in every) else None
-        z = {m: hw_state(m) if is_hw(m) else (self.dmn.obs.lane(m) if self.dmn.obs else None) if obs.is_obs(m)
+        snap = audio.audio_snapshot() if any(not is_hw(m) and not is_plugin(m) for m in every) else None
+        z = {m: hw_state(m) if is_hw(m) else (p.lane(m) if (p := self.dmn._plugin(m)) else None) if is_plugin(m)
              else audio.lane_state(m, snap) for m in every}
 
         def of(lanes):
@@ -1307,7 +1320,8 @@ class _LaneMeter(_th.Thread):
         return max(0, min(100, round((20 * math.log10(v) + 60) / 0.6))) if v and v > 0 else 0
 
     def _peak(self, i, lane):
-        return self.dmn.obs.peak(lane) if obs.is_obs(lane) and self.dmn.obs else self.meter.wert(i)
+        p = self.dmn._plugin(lane)
+        return p.peak(lane) if p else self.meter.wert(i)
 
     def values(self, muted):
         """Bar per knob; None for device tracks and unused knobs."""
@@ -1329,7 +1343,7 @@ class _LaneMeter(_th.Thread):
             self.neu.clear()
             lanes = list(self.dmn._lanes(self.page))
             try:
-                self.meter.setzen(["" if is_hw(m) and not self.every or obs.is_obs(m) else m for m in lanes])
+                self.meter.setzen(["" if is_hw(m) and not self.every or is_plugin(m) else m for m in lanes])
                 self.lanes = lanes
             except Exception as e:
                 self.dbg.log("LEVEL error: %s", e)
@@ -1618,7 +1632,8 @@ def _session(cfg, tr, dbg, panel=None, live=None):
     dmn.obs.heard = _stumm.neu.set
     dmn.watch()
     dmn.obs.start()
-    dmn.discord = discord.Client(dbg.log)
+    dmn.discord = discord.Client(dbg.log, share=True)
+    dmn.discord.heard = _stumm.neu.set
     dmn.discord.start()
     if panel:
         import panel as _panel
@@ -1682,6 +1697,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                     dmn.remote(link.q.get_nowait())
                 except Exception as e:
                     dbg.log("LINK click ignored: %r", e)
+            marks = dmn.marks(shown, _stumm.marks) if st and st[0] == shown else [None] * N_LANES
             if link.pages != _stumm.pages:
                 _stumm.pages = link.pages
                 _stumm.neu.set()
@@ -1692,7 +1708,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                     "hold": time.monotonic() < dmn.too_short,
                     "all": dmn.mutes.mask == _mutes.ALL, "red": red, "dark": dark, "looks": looks, "muted": list(muted),
                     "vol": [[dmn.levels[0][t], dmn.levels[1][t]] if t < TRACK_HOST else
-                            None if v is None else [v] for t, v in zip(tracks, _stumm.marks)]}
+                            None if v is None else [v] for t, v in zip(tracks, marks)]}
             if n_telem:
                 dmn.mutes.light(_mutes.LED_SPEAKER,
                                 _mutes.LED_SPEAKER if dmn.mutes.mask == _mutes.ALL else 0, 0)
@@ -1700,7 +1716,6 @@ def _session(cfg, tr, dbg, panel=None, live=None):
             if levels and n_poll % 4 == 3:
                 bars = _meter.values(muted)
             if levels and panel.ok:
-                marks = _stumm.marks if st and st[0] == shown else [None] * N_LANES
                 seq = levels.send(tr, bars, seq, marks)
             frame = tr.poll(seq)
             seq = next_seq(seq)
@@ -1903,6 +1918,11 @@ def selftest(_args=None):
             hd.handle(e)
         mutes, hw.q.items = hw.q.items, []
         hd.handle(("dial", "dial2", 1))
+        pd = _Daemon({"pages": [{"lanes": ["discord:output", "default", "discord:input", ""]}]}, _W(), False)
+        pd.discord = type("D", (), {"at": 50, "lane": lambda s, m: {"pct": s.at} if m == "discord:output" else None,
+                                    "volume": lambda s, m, n, rel: setattr(s, "at", s.at + n)})()
+        pd.handle(("dial", "dial1", 7))          # the mark follows at once, not with the next reading
+        silent = silent and pd.marks(0, [50, 30, 9, None]) == [57, 30, 0, None]
         lf = bytearray(TELEM_LEN)
         struct.pack_into("<2f", lf, CREATOR_OFF, 0.0, 4300.0)
         struct.pack_into("<2f", lf, AUDIENCE_OFF, 10000.0, 9800.0)

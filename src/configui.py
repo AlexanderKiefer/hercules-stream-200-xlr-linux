@@ -677,7 +677,7 @@ class ConfigUI:
         self._heading(f, T("Plugins"), T("Connections to other programs. Then choose their actions for the buttons.")).pack(
             anchor="w", pady=(0, 12))
         for icon, name, what in (("record", "OBS", "Scenes, recording and stream"),
-                                 ("voice", "Discord", "Mute your microphone there")):
+                                 ("voice", "Discord", "Microphone, channels, volume")):
             row = ttk.Frame(f)
             row.pack(anchor="w", pady=(0, 6))
             pic = self._icons.setdefault("plugin:" + icon, ImageTk.PhotoImage(
@@ -1047,6 +1047,13 @@ class ConfigUI:
             if what == "obs:input":
                 self._row(box, "Which source?", lambda p: obswin.one_field(
                     p, self, lane[10:], lambda n: put(n and "obs:input:" + n), "audio")).pack(anchor="w")
+            elif what == "discord:user":
+                self._row(box, "Which member?", lambda p: discordwin.member_field(
+                    p, self, lane[13:], lambda n: put(n and "discord:user:" + n),
+                    "How loud you hear this member. Push the knob to mute them for yourself.")).pack(anchor="w")
+            elif what[:8] == "discord:":
+                discordwin.note(box, self, "The volume of Discord. Push the knob to hear nothing." if what == "discord:output" else
+                                "How loud Discord takes your microphone. Push the knob to mute yourself.").pack(anchor="w")
             elif what[:4] == "obs:":
                 obswin.knob_note(box, self, what).pack(anchor="w")
             if what == "app":
@@ -1055,7 +1062,7 @@ class ConfigUI:
 
         def pick(value):
             if value != chosen():
-                put({"app": "default", "obs:input": ""}.get(value, value))
+                put({"app": "default", "obs:input": "", "discord:user": ""}.get(value, value))
             detail()
 
         def chosen():
@@ -1063,6 +1070,8 @@ class ConfigUI:
         tables = {"Default": choices.SOURCES}
         if obs.load()["on"] or obs.is_obs(var.get()):
             tables["OBS"] = choices.OBS_SOURCES
+        if discord.load()["on"] or choices.plugin(var.get().strip()) == "Discord":
+            tables["Discord"] = choices.DISCORD_SOURCES
         tiles = self._grouped(f, "Sources from", tables, chosen, "", pick, "knob")
         box = tiles.box = self._detail(f, 110)
         var.trace_add("write", self.schedule)
@@ -1079,8 +1088,9 @@ class ConfigUI:
             if scheme.startswith("obs:"):                  # a scene without a name is no action yet
                 kind = scheme[4:]
                 scheme, arg = "obs", kind if kind in ("record", "stream") else arg and kind + ":" + arg
-            elif scheme == "discord:mute":
-                scheme, arg = "discord", "mute"
+            elif scheme.startswith("discord:"):
+                kind = scheme[8:]
+                scheme, arg = "discord", arg and kind + ":" + arg if kind in ("channel", "user", "uservol") else kind
             old, new = var.get(), compose_action(scheme, arg)
             var.set(new)
             if follow:
@@ -1209,7 +1219,15 @@ class ConfigUI:
                 "app": ("Which program?", lambda p: self._choice(p, arg, put, list(self._apps.items()))),
                 "page": ("Which page?", lambda p: self._choice(p, arg, put, pages)),
                 "profile": ("Which profile?", lambda p: self._choice(p, arg, put, [(n, n) for n in profiles.names()])),
-                "discord:mute": ("Mute or unmute yourself in Discord", lambda p: discordwin.note(p, self)),
+                "discord:mute": ("Mute or unmute yourself in Discord", lambda p: discordwin.note(p, self, discordwin.WARNING)),
+                "discord:deaf": ("Hear nothing in Discord, or hear again", lambda p: discordwin.note(p, self)),
+                "discord:leave": ("Leave the voice channel", lambda p: discordwin.note(p, self)),
+                "discord:mode": ("Switch between voice activity and push to talk", lambda p: discordwin.note(p, self)),
+                "discord:channel": ("Join which voice channel?", lambda p: discordwin.channel_field(p, self, name, put)),
+                "discord:user": ("Mute which member?", lambda p: discordwin.member_field(
+                    p, self, name, put, "Only for you, the others still hear them.")),
+                "discord:uservol": ("Which member, how much?", lambda p: discordwin.member_field(
+                    p, self, name, put, "How loud you hear this member, only for you.", steps=True)),
                 "obs:scene": ("Which scene?", lambda p: obswin.one_field(p, self, name, put, "scenes")),
                 "obs:source": ("Show or hide which source?", lambda p: obswin.two_field(p, self, name, put, "items"),
                                "First the scene or the group, then the source in it."),

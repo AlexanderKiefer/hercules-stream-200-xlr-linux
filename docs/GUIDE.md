@@ -94,7 +94,7 @@ The software starts at login only if you switch that on under **Settings** or in
 | Website, File, Program, Command | open or start |
 | Shortcut | presses keys like a keyboard (needs access to `/dev/uinput`, SteamOS has it) |
 | Page, Profile | change |
-| Discord | mute your microphone in Discord, see [Discord](#discord-on-a-button) |
+| Discord | microphone, sound, voice channel and more, see [Discord](#discord-on-buttons-and-knobs) |
 | OBS | scenes, recording, stream, sources, filters and more, see [OBS](#obs-on-buttons-and-knobs) |
 
 **Knobs / Buttons** at the top shows the fields for one or the other. Drag in the picture to swap two knobs or two buttons, also onto another page; with **Ctrl** it is copied. Sources
@@ -207,9 +207,9 @@ Address and password are in `~/.config/hercules-stream/obs.json`, readable only 
 password is stored as it is, so use one you use nowhere else, like the one OBS makes. The connection is not encrypted:
 use it only at home.
 
-## Discord on a button
+## Discord on buttons and knobs
 
-**Mic off** mutes your microphone in Discord itself, so the others see it, too. Discord allows this only with an application
+Buttons and knobs work in Discord itself, so the others see it, too, when you are muted. Discord allows this only with an application
 of your own. It is free and made once:
 
 1. In the software open **Plugins**, press **Settings** beside Discord and then **Open the page of Discord**.
@@ -219,13 +219,28 @@ of your own. It is free and made once:
 4. Copy the **Client ID** from there into the software and press **Connect**.
 5. Discord asks you: press **Authorize**.
 
-Then drag **Mic off** under **Device → Buttons**, **Actions from: Discord**, onto a button. The button is red while you are
-muted in Discord, and follows when you change it there.
+Then drag a field under **Device → Buttons**, **Actions from: Discord**, onto a button:
 
-**Careful:** when the software ends, Discord undoes the mute and your microphone is open there again.
+| Field | What the button does |
+|---|---|
+| Mic off | mutes you, red while you are muted |
+| Sound off | you hear nothing, red while the sound is off |
+| Channel | moves you to this voice channel, the next press leaves it; green while you are there |
+| Hang up | leaves the voice channel |
+| Talk mode | switches between voice activity and push to talk (green) |
+| Member | mutes somebody, only for you |
+| Volume | makes a member louder or quieter, only for you |
+
+**Knobs:** under **Knobs**, **Sources from: Discord** has the volume of Discord (**Output**), of your microphone there (**Mic**)
+and of a **Member**. Pushing the knob mutes. The knobs go up to 100 %, even though Discord itself allows more.
+
+Members can be chosen while they are in the same voice channel as you. When somebody is not there, the button is grey.
+Buttons and knobs also follow when you change something in Discord.
+
+**Careful:** when the software ends, Discord undoes all it has set there: volumes, and your microphone is open again, too.
 
 The permission is in `~/.config/hercules-stream/discord.json`, readable only by you and not part of a profile. **Disconnect**
-deletes it there.
+deletes it there. The names of the channels and members you chose are in the profile, though.
 
 ## If something does not work
 
