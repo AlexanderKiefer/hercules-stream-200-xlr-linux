@@ -1,4 +1,4 @@
-"""micwin.py — the window for the microphone (mic.py), opened from the config editor.
+"""micwin.py — the microphone (mic.py) in the config editor.
 
 Every change is kept in mic.json and sent to the running software, which passes it to the device.
 """
@@ -150,44 +150,34 @@ class Level(threading.Thread):
                 pass
 
 
-class MicWindow(tk.Toplevel):
-    def __init__(self, root, th, tip):
-        """tip(widget, text) puts a tooltip on a widget."""
-        super().__init__(root, background=th.panel)
-        self.withdraw()
-        self.root, self.th, self.tip = root, th, tip
-        self.title(T("Microphone"))
-        self.transient(root)
-        self.resizable(False, False)
-        self.attributes("-topmost", bool(root.attributes("-topmost")))
+class Microphone(ttk.Frame):
+    def __init__(self, parent, th, tip, first):
+        """tip(widget, text) puts a tooltip on a widget; `first` = height of the title, beside it are the tabs."""
+        super().__init__(parent)
+        self.th, self.tip = th, tip
         self.now, self.template, self.own = mic.load()
         self.link, self.level = livelink.Client(), Level()
         self.due, self.job, self.sent, self.chosen, self.grabbed = None, None, None, 0, None
         self.full = tk.BooleanVar(self, value=False)
-        self.body = ttk.Frame(self, padding=16)
-        self.body.pack()
+        head = ttk.Frame(self, height=first)
+        head.pack(fill="x", pady=(0, 16))
+        head.pack_propagate(False)
+        ttk.Label(head, text=T("Microphone"), font=th.font(14, "bold")).pack(side="left")
+        self.state = ttk.Label(head, foreground=th.muted)
+        self.state.pack(side="left", padx=(14, 0))
+        self.body = ttk.Frame(self)
+        self.body.pack(fill="x")
         self._head()
         self._input()
         self.parts = ttk.Frame(self.body)
         self.parts.pack(fill="x", pady=(14, 0))
         self._parts()
         self._equalizer()
-        foot = ttk.Frame(self.body)
-        foot.pack(fill="x", pady=(14, 0))
-        self.state = ttk.Label(foot, foreground=th.muted)
-        self.state.pack(side="left")
-        ttk.Button(foot, text=T("Close"), command=self.close).pack(side="right")
-        self.protocol("WM_DELETE_WINDOW", self.close)
-        self.bind("<Escape>", lambda e: self.close())
         self._show()
-        self.update_idletasks()
-        x = root.winfo_rootx() + (root.winfo_width() - self.winfo_reqwidth()) // 2
-        self.geometry("+%d+%d" % (max(0, x), max(0, root.winfo_rooty() + 20)))
-        self.deiconify()
         self.level.start()
         self._follow()
 
-    # ---- the parts of the window
+    # ---- the parts
 
     def _box(self, parent, values, width, chosen):
         box = ttk.Combobox(parent, values=values, state="readonly", width=width)

@@ -94,7 +94,7 @@ The software starts at login only if you switch that on under **Settings** or in
 | Website, File, Program, Command | open or start |
 | Shortcut | presses keys like a keyboard (needs access to `/dev/uinput`, SteamOS has it) |
 | Page, Profile | change |
-| OBS | switch the scene, start and stop recording or stream, see [OBS](#obs-on-the-buttons) |
+| OBS | scenes, recording, stream, sources, filters and more, see [OBS](#obs-on-buttons-and-knobs) |
 
 **Knobs / Buttons** at the top shows the fields for one or the other. Drag in the picture to swap two knobs or two buttons, also onto another page; with **Ctrl** it is copied. Sources
 and actions can be dragged from the right onto the picture.
@@ -136,7 +136,7 @@ Under **Settings** you can keep the window always in front.
 
 ![Microphone window](images/microphone.png)
 
-The button **Microphone** opens its own window. Everything works at once and is kept, **Save** is not needed.
+**Microphone** shows its settings in place of the picture of the device. Everything works at once and is kept, **Save** is not needed.
 The Hercules does the work itself, it costs the PC nothing.
 
 1. Choose the **type**. The Hercules pre-amp and condenser microphones need 48 V: choose a type with "48 V" **and** press in
@@ -166,21 +166,41 @@ audience mix.
 
 Do not use it as microphone in Discord, or the others hear themselves.
 
-## OBS on the buttons
+## OBS on buttons and knobs
 
 Tested with OBS 33.0.3 (64-bit) on Windows.
 
 1. In OBS open **Tools → WebSocket Server Settings**, enable the server and look up the password under
    **Show Connect Info**.
 2. In the software open **Plugins**, choose where OBS runs, enter the password (and the address of the other computer)
-   and press **Connect**.
-3. Under **Device** choose **Buttons**, then **Actions from: OBS**, and drag **Scene**, **Recording** or **Stream** onto a
-   button.
+   and press **Connect**. The circle beside OBS is green when it is connected, red when OBS cannot be reached, and grey
+   when nothing is set up. It follows OBS by itself.
+3. Under **Device** choose **Buttons**, then **Actions from: OBS**, and drag a field onto a button. Below you choose
+   the scene, for example.
 
-The buttons follow OBS, also when you change something there: a scene button is lit while its scene is on, recording and
-stream blink while they run. On the display the active scene is green, a running recording or stream is red. Without a
+| Field | What happens |
+|---|---|
+| Scene | switches to this scene |
+| Recording, Stream | start and stop |
+| Source | shows and hides a source or group in a scene |
+| Filter | switches the filter of a source on and off |
+| Audio file | plays a media source from the start, the next press stops it |
+| Profile, Collection | switches the profile or the scene collection of OBS |
+
+**Audio file:** in OBS add the file to the scene with **Sources → + → Media Source**. For the button you then
+choose the scene and the file. The button does not switch the scene: the file can only be heard while a scene with it is on.
+
+**Knobs:** under **Knobs**, **Sources from: OBS** has the volume of **Desktop** (Desktop Audio in OBS), **Mic/Aux** and every
+other audio source. Pushing the knob mutes it in OBS. 100 % is 0 dB in OBS.
+If nothing happens with **Desktop** or **Mic/Aux**, the source is disabled in OBS: choose a device for it there under
+**Settings → Audio**.
+
+The buttons follow OBS, also when you change something there: a scene button is lit while its scene is on, a
+source while it is visible, a filter while it is on. Recording and stream blink while they run. On the display green is
+what is active, a running recording or stream is red. Without a
 connection they are grey and the buttons are dark. **The stream starts and stops only when you
-hold the button for a second.** If you let go too early, the streamer mode says so. If you rename a scene in OBS, choose it again.
+hold the button for a second.** If you let go too early, the streamer mode says so. If you
+rename something in OBS, choose it again.
 
 Address and password are in `~/.config/hercules-stream/obs.json`, readable only by you and not part of a profile. The
 password is stored as it is, so use one you use nowhere else, like the one OBS makes. The connection is not encrypted:

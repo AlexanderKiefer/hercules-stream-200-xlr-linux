@@ -112,7 +112,7 @@ You can change all of them. Everything in the config file is described in [Confi
 
 - Tested on SteamOS only. Other distributions with PipeWire should work, reports are welcome.
 - The brightness of the display is set with the button on the back of the device, not by the software.
-- **Planned:** more OBS actions, a plugin for Discord, and a backup of profiles.
+- **Planned:** a plugin for Discord, and a backup of profiles.
 - **Problems?** Start with `--debug` and add the newest log from `~/.local/state/hercules-stream/` (source checkout:
   `logs/`) to your [issue](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).
 

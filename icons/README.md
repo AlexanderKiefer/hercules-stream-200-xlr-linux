@@ -16,6 +16,7 @@ This is an ORIGINAL icon set drawn for this project (simple white-on-transparent
 | `game` | gamepad | `video` | video player |
 | `monitor` | desktop/system | `apps` | generic app |
 | `arrow-right` / `arrow-left` | `page:next` / `page:prev` buttons | `gear` | settings page |
+| `eye` | show / hide a source of OBS | `filter` | filter of OBS |
 | `record` / `stream` | recording / broadcast action buttons | `hercules` | app logo (H over three pyramids) — tray/desktop icon, usable on lanes too |
 
 ## How to reference an icon

@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **OBS on the buttons:** switch scenes, start and stop recording and stream. OBS can run on this or another computer at
+- **OBS on buttons and knobs:** switch scenes, start and stop recording and stream, show and hide sources, switch filters,
+  play a media source, change profile and scene collection. Knobs set and mute the volume of audio sources in OBS. OBS can run on this or another computer at
   home, set it up under **Plugins**. The buttons follow OBS: a scene button is lit while its scene is on, recording and
   stream blink while they run. On the display the active scene is green and what runs is red. The stream needs the button
   held for a second.
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **Knobs / Buttons** beside the device picture: their fields can be dragged without a click on the device first. With a
   plugin the buttons have a choice of whose actions are shown.
+- **Microphone** opens in the main window, in place of the picture of the device, no longer as a window of its own.
 
 ### Fixed
 - Plugins and Settings mark their own button at the top, not the one beside it.

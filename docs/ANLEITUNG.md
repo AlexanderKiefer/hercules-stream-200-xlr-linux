@@ -94,7 +94,7 @@ Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder
 | Webseite, Datei, Programm, Befehl | öffnen oder starten |
 | Kürzel | drückt Tasten wie eine Tastatur (braucht Zugriff auf `/dev/uinput`, unter SteamOS vorhanden) |
 | Seite, Profil | wechseln |
-| OBS | Szene wechseln, Aufnahme oder Stream starten und stoppen, siehe [OBS](#obs-auf-den-tasten) |
+| OBS | Szenen, Aufnahme, Stream, Quellen, Filter und mehr, siehe [OBS](#obs-auf-tasten-und-reglern) |
 
 Ziehen im Gerätebild tauscht zwei Regler oder zwei Tasten, auch auf eine andere Seite; mit **Strg** wird kopiert.
 Quellen und Aktionen lassen sich von rechts auf das Bild ziehen.
@@ -137,7 +137,7 @@ Software im Tray weiter. Unter **Einstellungen** lässt sich das Fenster immer i
 
 ![Mikrofon-Fenster](images/microphone-de.png)
 
-Der Knopf **Mikrofon** öffnet ein eigenes Fenster. Alles wirkt sofort und bleibt erhalten, **Speichern** ist nicht nötig.
+**Mikrofon** zeigt die Einstellungen anstelle des Gerätebilds. Alles wirkt sofort und bleibt erhalten, **Speichern** ist nicht nötig.
 Das Hercules rechnet selbst, der PC wird nicht belastet.
 
 1. **Typ** wählen. Für den Hercules-Pre-Amp und Kondensatormikrofone braucht es 48 V: Typ mit „48 V“ wählen **und** den
@@ -167,21 +167,41 @@ Audience-Mix einstellst.
 
 Nimm den Eingang nicht als Mikrofon in Discord, sonst hören sich die anderen selbst.
 
-## OBS auf den Tasten
+## OBS auf Tasten und Reglern
 
 Getestet mit OBS 33.0.3 (64 Bit) unter Windows.
 
 1. In OBS **Werkzeuge → WebSocket-Servereinstellungen** öffnen, den Server aktivieren und unter
    **Verbindungsinformationen anzeigen** das Passwort nachsehen.
 2. In der Software **Plugins** öffnen, wählen, wo OBS läuft, das Passwort (und die Adresse des anderen Rechners)
-   eintragen und **Verbinden** drücken.
-3. Unter **Gerät** **Tasten** wählen, dann **Aktionen von: OBS**, und **Szene**, **Aufnahme** oder **Stream** auf eine Taste
-   ziehen.
+   eintragen und **Verbinden** drücken. Der Kreis neben OBS ist grün, wenn die Verbindung steht, rot, wenn OBS nicht
+   erreichbar ist, und grau, wenn nichts eingerichtet ist. Er folgt OBS von selbst.
+3. Unter **Gerät** **Tasten** wählen, dann **Aktionen von: OBS**, und ein Feld auf eine Taste ziehen. Darunter wählst
+   du zum Beispiel die Szene.
+
+| Feld | Was passiert |
+|---|---|
+| Szene | wechselt zu dieser Szene |
+| Aufnahme, Stream | starten und stoppen |
+| Quelle | blendet eine Quelle oder Gruppe in einer Szene ein und aus |
+| Filter | schaltet den Filter einer Quelle ein und aus |
+| Audiodatei | spielt eine Medienquelle von vorn, der nächste Druck stoppt sie |
+| Profil, Sammlung | wechselt das OBS-Profil oder die Szenensammlung |
+
+**Audiodatei:** Füge die Datei in OBS mit **Quellen → + → Medienquelle** zur Szene hinzu. Auf der Taste wählst
+du dann die Szene und die Datei. Die Taste wechselt die Szene nicht: Zu hören ist die Datei nur, solange eine Szene mit
+ihr aktiv ist.
+
+**Regler:** Unter **Regler** gibt es bei **Quellen von: OBS** die Lautstärke von **Desktop** (Desktop-Audio in OBS),
+**Mikro/Aux** und jeder anderen Tonquelle. Drücken schaltet sie in OBS stumm. 100 % sind 0 dB in OBS.
+Tut sich bei **Desktop** oder **Mikro/Aux** nichts, ist die Quelle in OBS deaktiviert: dort unter
+**Einstellungen → Audio** ein Gerät dafür auswählen.
 
 Die Tasten folgen OBS, auch wenn du dort etwas umstellst: Eine Szenentaste leuchtet, solange ihre Szene aktiv ist,
-Aufnahme und Stream blinken, solange sie laufen. Auf dem Display ist die aktive Szene grün, eine laufende Aufnahme
-oder ein laufender Stream rot. Ohne Verbindung sind sie grau und die Tasten dunkel. **Der Stream startet und
-stoppt erst, wenn du die Taste eine Sekunde hältst.** Lässt du zu früh los, sagt es der Streamer-Modus. Benennst du eine Szene in OBS um, wähle sie neu aus.
+eine Quelle, solange sie sichtbar ist, ein Filter, solange er an ist. Aufnahme und Stream blinken, solange sie laufen.
+Auf dem Display ist grün, was aktiv ist, eine laufende Aufnahme oder ein laufender Stream rot. Ohne Verbindung sind sie grau und die Tasten dunkel. **Der Stream startet und
+stoppt erst, wenn du die Taste eine Sekunde hältst.** Lässt du zu früh los, sagt es der Streamer-Modus. Benennst
+du in OBS etwas um, wähle es neu aus.
 
 Adresse und Passwort stehen in `~/.config/hercules-stream/obs.json`, nur für dich lesbar und nicht in einem Profil. Das
 Passwort steht dort im Klartext, nimm also eins, das du sonst nirgends verwendest, etwa das von OBS erzeugte. Die

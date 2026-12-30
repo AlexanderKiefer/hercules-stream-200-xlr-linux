@@ -9,8 +9,8 @@ and runtime: [../docs/RUNTIME.md](../docs/RUNTIME.md).
 | `stream200.py` | USB transport, telemetry, control map, daemon, stream routing, console status. |
 | `xlr_source.py` | Microphone source, audience mix as an input and one output per device track. |
 | `mic.py` | Settings of the microphone: templates, frames for the device, `mic.json`. |
-| `micwin.py` | The window for them. |
-| `obs.py` | Connection to OBS (obs-websocket): scenes, recording, stream, `obs.json`. |
+| `micwin.py` | Its page in the editor. |
+| `obs.py` | Connection to OBS (obs-websocket): scenes, recording, stream, sources, filters, media, volumes, `obs.json`. |
 | `obswin.py` | Its settings in the editor. |
 | `audio.py` | `pactl` backend: streams, volume, mute, button actions. |
 | `panel.py` | Draws the display: background, icons, labels, bar colours. |

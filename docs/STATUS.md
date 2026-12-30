@@ -31,5 +31,6 @@ What was verified on hardware (SteamOS). Update it after every device test.
 | Update search 3 s after the start | simulated only |
 | OBS: connection, scenes, recording, button lights and colours on the display | on the device, with OBS 33.0.3 (64-bit) on a Windows computer at home |
 | Pin: the device keeps its page | on the device |
+| OBS: sources, filters, media, profiles, collections, volume on the knobs | works (OBS 33.0.3 on Windows) |
 | OBS: a running stream | simulated only |
 | Other distributions | not verified |

@@ -543,11 +543,11 @@ class _Daemon:
         self.worker = worker
         self.verbose = verbose
         self.pages = []
+        self.obs = None                     # obs.Client of this session
         self.configure(cfg)
         self.held = {}                      # button -> what it mutes while it is pressed
         self.waiting = {}                   # button -> when it was pressed long enough to start the stream
         self.too_short = 0                  # until then a window says that the button has to be held
-        self.obs = None                     # obs.Client of this session
         self.mutes = None                   # mutes.Mutes of this session
         self.use_profile = None             # switches to a profile by name, see _Live.switch
         self.levels = None                  # (creator, audience) percent, from the telemetry
@@ -590,6 +590,15 @@ class _Daemon:
         self.page = page if 0 <= page < len(self.pages) else 0
         self.step = int(cfg.get("settings", {}).get("volume_step", 1))
         self.cm = ControlMap.from_config(cfg)
+        self.watch()
+
+    def watch(self):
+        """Tell the connection to OBS what the buttons and knobs show."""
+        if self.obs:
+            of = [a for p in range(len(self.pages)) for a in (*self._lanes(p), *self._page_buttons(p))]
+            of += self.cm.actions.values()       # "mute:obs:mic" and "vol:obs:mic:+5" follow a volume, too
+            self.obs.watch([*of, *(a.partition(":")[2] for a in of if a[:5] in ("mute:", "hold:")),
+                            *(a[4:].rpartition(":")[0] for a in of if a[:4] == "vol:")])
 
     def _of(self, key, page):
         pages, page = self.pages, self.page if page is None else page
@@ -657,6 +666,9 @@ class _Daemon:
             self.worker.q.put(("mute", "mic:" + MIC_SOURCE))
         elif track:
             self.worker.q.put(("sinkmute", hw_sink(track)))
+        elif obs.is_obs(arg):
+            if self.obs:
+                self.obs.mute(arg)
         elif not is_hw(arg):
             self.worker.q.put(("mute", arg))
 
@@ -666,6 +678,9 @@ class _Daemon:
             if self.mutes and (self.levels or not relative):
                 t = HW_TRACKS[track]
                 self.mutes.level(t, *(max(0, min(100, self.levels[m][t] + n)) if relative else n for m in (0, 1)))
+        elif obs.is_obs(match):
+            if self.obs:
+                self.obs.volume(match, n, relative)
         elif not is_hw(match):
             self.worker.q.put(("vol" if relative else "setvol", match, n))
 
@@ -734,7 +749,10 @@ class _Daemon:
             if name in LANE_PUSHES:             # dial push -> mute that lane
                 lane = self._lanes(page)[LANE_PUSHES.index(name)]
                 if lane and not is_hw(lane):
-                    self.worker.q.put(("mute", lane))
+                    if obs.is_obs(lane):
+                        self._mute(lane)
+                    else:
+                        self.worker.q.put(("mute", lane))
             elif name in ACTION_BTNS:           # action button -> this page's button action
                 self._action(action)
             elif name in self.cm.actions:       # right-side global button -> its [stream200] action
@@ -743,7 +761,7 @@ class _Daemon:
             if name in LANE_DIALS:              # main lane dial -> that page-lane's volume
                 lane = self._lanes()[LANE_DIALS.index(name)]
                 if lane and not is_hw(lane):
-                    self.worker.q.put(("vol", lane, val * self.step))
+                    self._volume(lane, val * self.step, True)
         elif kind == "dial_abs":                # bounded pot -> ABSOLUTE volume (% = position)
             if name == "headset" and self.cm.headset_lane:
                 pct = (100 - val) if self.cm.headset_inv else val
@@ -983,11 +1001,11 @@ class _StatusAnzeige(_th.Thread):
                 try:
                     lanes = list(self.dmn._lanes())
                     snap = audio_snapshot()
-                    zust = [hw_state(m) if is_hw(m) else lane_state(m, snap) if m else None
+                    zust = [hw_state(m) if is_hw(m) else None if obs.is_obs(m) else lane_state(m, snap) if m else None
                             for m in lanes]
                     with self.lock:
                         self.lanes, self.zust = lanes, zust
-                    self.pegel.setzen(lanes)
+                    self.pegel.setzen(["" if obs.is_obs(m) else m for m in lanes])
                 except Exception as e:
                     self.letzte = T("Read error: %s") % e
             try:
@@ -1209,8 +1227,9 @@ class _StummWaechter(_th.Thread):
             b[5:] if b[:5] in ("mute:", "hold:") and b[5:] != "all" and not device_bits(b[5:]) else ""
             for b in self.dmn._page_buttons(p)] for p in {page, *more}}
         every = {m for lanes in want.values() for m in lanes if m}
-        snap = audio.audio_snapshot() if any(not is_hw(m) for m in every) else None
-        z = {m: hw_state(m) if is_hw(m) else audio.lane_state(m, snap) for m in every}
+        snap = audio.audio_snapshot() if any(not is_hw(m) and not obs.is_obs(m) for m in every) else None
+        z = {m: hw_state(m) if is_hw(m) else (self.dmn.obs.lane(m) if self.dmn.obs else None) if obs.is_obs(m)
+             else audio.lane_state(m, snap) for m in every}
 
         def of(lanes):
             muted = tuple(bool((z.get(m) or {}).get("muted")) for m in lanes)
@@ -1276,12 +1295,15 @@ class _LaneMeter(_th.Thread):
         import math
         return max(0, min(100, round((20 * math.log10(v) + 60) / 0.6))) if v and v > 0 else 0
 
+    def _peak(self, i, lane):
+        return self.dmn.obs.peak(lane) if obs.is_obs(lane) and self.dmn.obs else self.meter.wert(i)
+
     def values(self, muted):
         """Bar per knob; None for device tracks and unused knobs."""
         now = list(self.dmn._lanes())
         fresh = now == self.lanes             # else still measuring the previous page
         return [None if not m or is_hw(m) else
-                self.scale(self.meter.wert(i)) if fresh and not muted[i] else 0
+                self.scale(self._peak(i, m)) if fresh and not muted[i] else 0
                 for i, m in enumerate(now)]
 
     def peaks(self):
@@ -1289,14 +1311,14 @@ class _LaneMeter(_th.Thread):
         if list(self.dmn._lanes(self.page)) != self.lanes:
             self.neu.set()                    # another page
             return [None] * N_LANES
-        return [self.meter.wert(i) for i in range(N_LANES)]
+        return [self._peak(i, m) for i, m in enumerate(self.dmn._lanes(self.page))]
 
     def run(self):
         while not self.ende.is_set():
             self.neu.clear()
             lanes = list(self.dmn._lanes(self.page))
             try:
-                self.meter.setzen(["" if is_hw(m) and not self.every else m for m in lanes])
+                self.meter.setzen(["" if is_hw(m) and not self.every or obs.is_obs(m) else m for m in lanes])
                 self.lanes = lanes
             except Exception as e:
                 self.dbg.log("LEVEL error: %s", e)
@@ -1582,6 +1604,8 @@ def _session(cfg, tr, dbg, panel=None, live=None):
     link.start()
     red = dark = 0
     dmn.obs = obs.Client(dbg.log)
+    dmn.obs.heard = _stumm.neu.set
+    dmn.watch()
     dmn.obs.start()
     if panel:
         import panel as _panel

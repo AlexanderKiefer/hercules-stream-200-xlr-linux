@@ -7,6 +7,7 @@ import os
 import re
 
 import i18n
+import obs
 from i18n import T
 
 # (value, name, icon); "app" stands for a program of the PC, "" for nothing
@@ -22,7 +23,10 @@ ACTIONS = [("mute", "Mute", "volume-mute"), ("hold", "Hold", "hold"), ("solo", "
            ("cmd", "Command", "terminal"), ("none", "Nothing", "none")]
 MEDIA = [("playpause", "Play / Pause", "play-pause"), ("next", "Next track", "next"),
          ("prev", "Previous track", "previous"), ("stop", "Stop", "stop")]
-OBS = [("obs:scene", "Scene", "monitor"), ("obs:record", "Recording", "record"), ("obs:stream", "Stream", "stream")]
+OBS = [("obs:scene", "Scene", "monitor"), ("obs:record", "Recording", "record"), ("obs:stream", "Stream", "stream"),
+       ("obs:source", "Source", "eye"), ("obs:filter", "Filter", "filter"), ("obs:media", "Audio file", "music"),
+       ("obs:profile", "Profile", "profile"), ("obs:collection", "Collection", "pages")]
+OBS_SOURCES = [("obs:desktop", "Desktop", "volume"), ("obs:mic", "Mic/Aux", "mic"), ("obs:input", "Other", "sliders")]
 SCHEMES = [a[0] for a in ACTIONS] + ["obs"]
 PAGES = [("next", "Next page", "arrow-right"), ("prev", "Previous page", "arrow-left")]
 PC = [("default", "Standard output"), ("mic", "Standard microphone"), ("browser", "Browser"),
@@ -49,13 +53,22 @@ def tile(action):
     return "file" if scheme == "open" and arg[:1] in "/~" else scheme
 
 
+def source_tile(lane):
+    """The field of a knob, "app" for programs."""
+    if lane.startswith("obs:"):
+        return ":".join(lane.split(":")[:2])
+    return lane if _name(lane, SOURCES) else "app"
+
+
 def _name(value, table):
     return next((row for row in table if row[0] == value), None)
 
 
 def suggest_source(lane, tr=T):
     """(name, icon) for a knob."""
-    row = _name(lane, SOURCES)
+    row = _name(lane, SOURCES) or _name(lane, OBS_SOURCES)
+    if lane.startswith("obs:input:"):
+        return lane[10:][:12], "sliders"
     if not lane:
         return "", ""
     if row:
@@ -103,7 +116,10 @@ def suggest_action(action, apps=None, pages=(), tr=T):
         return arg[:16], "profile"
     if scheme == "obs":
         row = _name(tile(action), OBS) or OBS[0]
-        return arg.partition(":")[2][:16] or tr(row[1]), row[2]
+        name = arg.partition(":")[2]
+        if row[0] in ("obs:source", "obs:filter"):
+            name = obs.unpair(name)[1]
+        return name[:16] or tr(row[1]), row[2]
     return tr("Command"), "terminal"
 
 

@@ -443,9 +443,11 @@ class ConfigUI:
         self.footer.pack(fill="x")
         self._build_footer(self.footer)
 
-        nav = ttk.Frame(right)
-        nav.pack(fill="x", pady=(0, 10))
-        self.nav = [ttk.Button(nav, text=T(t), command=c) for t, c in
+        nav = self.nav_row = ttk.Frame(main)     # not in `right`, so that it can stay above the microphone
+        nav.pack(in_=right, fill="x", pady=(0, 10))
+        self.mic_page = None
+        self.nav = [ttk.Button(nav, text=T(t), command=c if t == "Microphone" else lambda c=c: (self.close_mic(), c()))
+                    for t, c in
                     (("Device", lambda: self.choose_place(self.place)),
                      ("Display", lambda: self.nb.select(len(self.page_vars))),
                      ("Microphone", self.open_mic),
@@ -675,15 +677,22 @@ class ConfigUI:
         for icon, name, what in (("record", "OBS", "Scenes, recording and stream"),
                                  ("voice", "Discord", "Mute and deafen")):
             row = ttk.Frame(f)
-            row.pack(anchor="w", pady=(0, 10))
+            row.pack(anchor="w", pady=(0, 6))
             pic = self._icons.setdefault("plugin:" + icon, ImageTk.PhotoImage(
                 self._tile_picture(icon), master=self.root))
             ttk.Label(row, image=pic).pack(side="left", padx=(0, 12))
-            ttk.Label(row, text=name, font=self.th.font(11, "bold")).pack(anchor="w")
+            if name == "OBS":
+                fold = ttk.Button(row)
+                fold.pack(side="right", padx=(16, 0))
+            head = ttk.Frame(row)
+            head.pack(anchor="w")
+            ttk.Label(head, text=name, font=self.th.font(11, "bold")).pack(side="left")
+            dot = ttk.Label(head, text="●", font=self.th.font(14), foreground=self.th.muted)      # grey: not set up
+            dot.pack(side="left", padx=(8, 0))
             ttk.Label(row, text=T(what) if name == "OBS" else "%s – %s" % (T(what), T("planned")),
                       foreground=self.th.muted).pack(anchor="w")
             if name == "OBS":
-                self.obs = obswin.Settings(f, self.th, self._row, self._new_plugins)
+                self.obs = obswin.Settings(f, self.th, self._row, self._new_plugins, dot, fold)
                 self.obs.pack(anchor="w", pady=(0, 24))
 
     def _tile_picture(self, icon):
@@ -721,14 +730,21 @@ class ConfigUI:
             self.schedule()
 
     def open_mic(self):
-        """The window for gain, noise gate and so on, only one at a time."""
+        """Gain, noise gate and so on, in place of the picture and its settings."""
+        if self.mic_page:
+            return
         import micwin
-        w = getattr(self, "mic_window", None)
-        if w and w.winfo_exists():
-            w.lift()
-            w.focus_set()
-        else:
-            self.mic_window = micwin.MicWindow(self.root, self.th, tip)
+        self.mic_page = w = micwin.Microphone(self.main, self.th, tip, self.nav_row.winfo_height())
+        y = self.nav_row.winfo_y() - self.top.winfo_y()      # place() counts from inside the padding
+        w.place(y=y, relwidth=1, relheight=1, height=-y)
+        self.nav_row.lift()
+        self._mark_nav()
+
+    def close_mic(self):
+        if self.mic_page:
+            self.mic_page.close()
+            self.mic_page = None
+            self._mark_nav()
 
     def choose_place(self, place):
         """Show the settings of a control of the device."""
@@ -775,6 +791,7 @@ class ConfigUI:
                 v[key][i].set("")
         if to in v["places"]:
             v["places"].pop(to).destroy()
+        self.group = "OBS" if value[:4] == "obs:" else "Default"       # the empty place shows the fields it came from
         self.choose_place(to)
         tiles = v["places"][to].tiles
         tiles.choose(value)
@@ -981,11 +998,39 @@ class ConfigUI:
         skip = {v for v, _ in choices.PC} | {"master"}
         return list(first) + known + [(m, m) for m in self.match_values if not m.startswith("hw:") and m not in skip]
 
-    def _source_tiles(self, f, var, follow):
-        lane = var.get().strip()
+    def _grouped(self, f, title, tables, chosen, empty, pick, kind):
+        """The fields, and above them the choice whose fields are shown, when a plugin has some.
+        tables = {name: rows of choices}, chosen() = the field in use, `empty` = the one for nothing."""
+        def show(name):
+            self.group = name
+            tiles.fill(self._tile_items(tables[name]))
 
-        def kind(value):
-            return value if value == "" or value in dict((s[0], 1) for s in choices.SOURCES) else "app"
+        def home():                              # an empty place keeps the choice, to go on with it
+            now = chosen()
+            now = getattr(self, "group", "Default") if now == empty else "OBS" if now[:4] == "obs:" else "Default"
+            return now if now in tables else "Default"
+
+        def again():
+            """The place is chosen again: show the fields it belongs to."""
+            if len(tables) > 1 and f.group.get() != home():
+                f.group.set(home())
+                show(home())
+        now = home()
+        if len(tables) > 1:
+            row = ttk.Frame(f)
+            row.pack(anchor="w", pady=(0, 7))
+            ttk.Label(row, text=T(title), foreground=self.th.muted).pack(side="left", padx=(0, 10))
+            f.group = ttk.Combobox(row, values=list(tables), state="readonly", width=18)
+            f.group.set(now)
+            f.group.bind("<<ComboboxSelected>>", lambda e: show(f.group.get()))
+            f.group.pack(side="left")
+        tiles = Tiles(f, self.th, self._tile_items(tables[now]), chosen(), pick,
+                      lambda *a: self.drop_tile(kind, *a))
+        tiles.pack(anchor="w")
+        tiles.again = again
+        return tiles
+
+    def _source_tiles(self, f, var, follow):
 
         def put(new):
             old = var.get().strip()
@@ -995,18 +1040,28 @@ class ConfigUI:
         def detail():
             for w in box.winfo_children():
                 w.destroy()
-            if tiles.chosen == "app":
+            what, lane = tiles.chosen, var.get().strip()
+            if what == "obs:input":
+                self._row(box, "Which source?", lambda p: obswin.one_field(
+                    p, self, lane[10:], lambda n: put(n and "obs:input:" + n), "audio")).pack(anchor="w")
+            elif what[:4] == "obs:":
+                obswin.knob_note(box, self, what).pack(anchor="w")
+            if what == "app":
                 self._row(box, "Which program?", lambda p: self._choice(
                     p, var.get(), put, self._pc_sources(), free=True), MATCH_TIP).pack(anchor="w")
 
         def pick(value):
-            if value != kind(var.get().strip()):
-                put("default" if value == "app" else value)
+            if value != chosen():
+                put({"app": "default", "obs:input": ""}.get(value, value))
             detail()
-        tiles = Tiles(f, self.th, self._tile_items(choices.SOURCES), kind(lane), pick,
-                      lambda *a: self.drop_tile("knob", *a))
-        tiles.pack(anchor="w")
-        box = tiles.box = self._detail(f)
+
+        def chosen():
+            return choices.source_tile(var.get().strip())
+        tables = {"Default": choices.SOURCES}
+        if obs.load()["on"] or obs.is_obs(var.get()):
+            tables["OBS"] = choices.OBS_SOURCES
+        tiles = self._grouped(f, "Sources from", tables, chosen, "", pick, "knob")
+        box = tiles.box = self._detail(f, 110)
         var.trace_add("write", self.schedule)
         detail()
         return tiles
@@ -1019,7 +1074,8 @@ class ConfigUI:
         def put(arg):
             scheme = "open" if tiles.chosen == "file" else tiles.chosen
             if scheme.startswith("obs:"):                  # a scene without a name is no action yet
-                scheme, arg = "obs", (arg and "scene:" + arg) if scheme == "obs:scene" else scheme[4:]
+                kind = scheme[4:]
+                scheme, arg = "obs", kind if kind in ("record", "stream") else arg and kind + ":" + arg
             old, new = var.get(), compose_action(scheme, arg)
             var.set(new)
             if follow:
@@ -1041,13 +1097,13 @@ class ConfigUI:
                 file_button(fr, entry, T("Choose a file"), types).pack(side="left", padx=(6, 0))
             return fr
 
-        def volume(p, arg):
+        def volume(p, arg, sources):
             fr, now = ttk.Frame(p), list(arg.rpartition(":")[::2])
 
             def part(i, value):
                 now[i] = value.replace("−", "-").replace("%", "").strip() if i else value
                 put(":".join(now))
-            self._choice(fr, now[0], lambda v: part(0, v), self._pc_sources(), free=True).pack(side="left")
+            self._choice(fr, now[0], lambda v: part(0, v), sources, free=True).pack(side="left")
             self._choice(fr, now[1], lambda v: part(1, v), [(n, n.replace("-", "−") + " %") for n in choices.STEPS],
                          width=6).pack(side="left", padx=(6, 0))
             return fr
@@ -1122,13 +1178,16 @@ class ConfigUI:
                 w.destroy()
             scheme, arg = tiles.chosen, parse_action(var.get())[1]
             tracks = [(v, T(n)) for v, n, _ in choices.SOURCES[:8]]
+            pc = lambda first=(): self._pc_sources([*first, *(          # noqa: E731
+                [(v, "OBS " + T(n)) for v, n, _ in choices.OBS_SOURCES[:2]] if obs.load()["on"] else [])])
+            name = arg.partition(":")[2]
             sources = [("all", T("Everything"))] + [(v, T(n)) for v, n in choices.MIXES] + tracks
             pages = [(v, T(n)) for v, n, _ in choices.PAGES] + [
                 (str(i), v["name"].get()) for i, v in enumerate(self.page_vars)]
             fields = {
-                "mute": ("Which source?", lambda p: self._choice(p, arg, put, self._pc_sources(sources), free=True)),
+                "mute": ("Which source?", lambda p: self._choice(p, arg, put, pc(sources), free=True)),
                 "hold": ("Mute which source while pressed?", lambda p: self._choice(
-                    p, arg, put, self._pc_sources(sources), free=True),
+                    p, arg, put, pc(sources), free=True),
                     "If the source is already muted, it is open while you hold the button (push to talk)."),
                 "solo": ("Which source stays?", lambda p: self._choice(p, arg, put, tracks),
                          "Mutes all other tracks of the device. The next press brings them back."),
@@ -1136,7 +1195,7 @@ class ConfigUI:
                 "key": ("Which keys?", lambda p: shortcut(p, arg),
                         "Click into the field and press the shortcut. The button then presses these keys. Keys the "
                         "desktop uses itself, like Super+D, may not arrive in this field."),
-                "vol": ("Which source, how much?", lambda p: volume(p, arg)),
+                "vol": ("Which source, how much?", lambda p: volume(p, arg, pc())),
                 "media": ("What should happen?", lambda p: self._choice(p, arg, put, [(v, T(n)) for v, n, _ in choices.MEDIA])),
                 "sound": ("Which sound?", lambda p: text(p, arg, [("Audio", "*.wav *.ogg *.oga *.flac *.mp3 *.opus"),
                                                                  ("All files", "*.*")])),
@@ -1145,7 +1204,15 @@ class ConfigUI:
                 "app": ("Which program?", lambda p: self._choice(p, arg, put, list(self._apps.items()))),
                 "page": ("Which page?", lambda p: self._choice(p, arg, put, pages)),
                 "profile": ("Which profile?", lambda p: self._choice(p, arg, put, [(n, n) for n in profiles.names()])),
-                "obs:scene": ("Which scene?", lambda p: obswin.scene_field(p, self, arg.partition(":")[2], put)),
+                "obs:scene": ("Which scene?", lambda p: obswin.one_field(p, self, name, put, "scenes")),
+                "obs:source": ("Show or hide which source?", lambda p: obswin.two_field(p, self, name, put, "items"),
+                               "First the scene or the group, then the source in it."),
+                "obs:filter": ("Switch which filter?", lambda p: obswin.two_field(p, self, name, put, "filters"),
+                               "First the source, then its filter."),
+                "obs:media": ("Play what?", lambda p: obswin.two_field(p, self, name, put, "media", T(
+                    "Add the file in OBS as a media source to the scene. The next press stops it."))),
+                "obs:profile": ("Which profile?", lambda p: obswin.one_field(p, self, name, put, "profiles")),
+                "obs:collection": ("Which scene collection?", lambda p: obswin.one_field(p, self, name, put, "collections")),
                 "obs:record": ("Start / stop recording", lambda p: obswin.note(p, self)),
                 "obs:stream": ("Start / stop stream", lambda p: obswin.note(
                     p, self, T("Hold the button for a second, so nobody goes live by accident."))),
@@ -1164,33 +1231,7 @@ class ConfigUI:
         if obs.load()["on"] or choices.tile(var.get())[:4] == "obs:":
             groups["OBS"] = choices.OBS
 
-        def show(name):
-            self.group = name
-            tiles.fill(self._tile_items(groups[name]))
-
-        def home():                              # an empty button keeps the choice, to go on with it
-            now = choices.tile(var.get())
-            now = getattr(self, "group", "Default") if now == "none" else "OBS" if now[:4] == "obs:" else "Default"
-            return now if now in groups else "Default"
-
-        def again():
-            """The button is chosen again: show the fields its action belongs to."""
-            if len(groups) > 1 and f.group.get() != home():
-                f.group.set(home())
-                show(home())
-        now = home()
-        if len(groups) > 1:
-            row = ttk.Frame(f)
-            row.pack(anchor="w", pady=(0, 7))
-            ttk.Label(row, text=T("Actions from"), foreground=self.th.muted).pack(side="left", padx=(0, 10))
-            f.group = ttk.Combobox(row, values=list(groups), state="readonly", width=18)
-            f.group.set(now)
-            f.group.bind("<<ComboboxSelected>>", lambda e: show(f.group.get()))
-            f.group.pack(side="left")
-        tiles = Tiles(f, self.th, self._tile_items(groups[now]), choices.tile(var.get()), pick,
-                      lambda *a: self.drop_tile("button", *a))
-        tiles.pack(anchor="w")
-        tiles.again = again
+        tiles = self._grouped(f, "Actions from", groups, lambda: choices.tile(var.get()), "none", pick, "button")
         box = tiles.box = self._detail(f, 166)
         var.trace_add("write", self.schedule)
         detail()
@@ -1762,6 +1803,7 @@ class ConfigUI:
                 return False
         if self.profile and self._clean != self._sent:       # back to what is saved
             daemonctl.apply_live(self._clean, 0)
+        self.close_mic()
         self.root.destroy()
         return True
 
@@ -1772,15 +1814,13 @@ class ConfigUI:
         if i is not None and i < len(self.page_vars):       # a page tab → remember it
             self.last_page = i
         self._mark_nav()
-        if i == len(self.page_vars) + 3:
-            self.obs.check()
         self.schedule()
 
     def _mark_nav(self):
         i = self._raw_tab_index()
         n = len(self.page_vars)
         if i is not None:
-            here = 1 if i == n else 4 if i == n + 2 else 3 if i == n + 3 else 0      # 2 = microphone, a window
+            here = 2 if self.mic_page else 1 if i == n else 4 if i == n + 2 else 3 if i == n + 3 else 0
             for k, b in enumerate(self.nav):
                 b.configure(style="On.TButton" if k == here else "TButton")
 
