@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
+## [Unreleased]
+
+### Added
+- The tip of a level bar stays at the top for a moment and then falls, as on the device. In the small bar, too.
+
+### Fixed
+- A bar with a gradient was grey in the window. The small bar shows the gradient now, too.
+- Streamer mode: the ring of the headphone dial is smooth and filled over its whole width.
+
 ## [1.7.1] - 2026-12-30
 
 ### Added

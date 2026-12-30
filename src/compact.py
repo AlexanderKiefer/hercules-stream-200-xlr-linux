@@ -6,7 +6,7 @@ pages shown: page in the bar * 4 + number.
 """
 from functools import lru_cache
 
-from PIL import Image, ImageDraw, ImageTk
+from PIL import Image, ImageColor, ImageDraw, ImageTk
 
 import deviceview as D
 import panel
@@ -31,17 +31,35 @@ def ring(th, percent, muted):
     return p.done()
 
 
-def half(th, right, level, colour):
-    """Half a circle in the knob that fills from the bottom: left creator, right audience. level 0..20"""
+def half(th, right, level, low, high):
+    """Half a circle in the knob that fills from the bottom: left creator, right audience. level 0..20,
+    low and high = its colours at the bottom and at the top."""
     n = 2 * INNER
     p = D._Pen(th, (n, n), mix(th.device, "#ffffff", .12))
     a, b = (-80, 80) if right else (100, 260)
     p.arc(INNER, INNER, SCALE_R + 3, a, b, mix(th.device, "#ffffff", .24), 7)
+    im = p.done()
     if level:
-        p.arc(INNER, INNER, SCALE_R + 3, *((b - 8 * level, b) if right else (a, a + 8 * level)), colour, 7)
-    im, mask = p.done(), Image.new("L", (n * 4, n * 4), 0)
+        q, fill = D._Pen(th, (n, n), "#000000"), Image.new("RGB", (1, n))
+        q.arc(INNER, INNER, SCALE_R + 3, *((b - 8 * level, b) if right else (a, a + 8 * level)), "#ffffff", 7)
+        r = SCALE_R + 3
+        for y in range(n):
+            fill.putpixel((0, y), ImageColor.getrgb(mix(low, high, max(0, min(1, (INNER + r - y) / (2 * r))))))
+        im.paste(fill.resize((n, n)), (0, 0), q.done().convert("L"))
+    mask = Image.new("L", (n * 4, n * 4), 0)
     ImageDraw.Draw(mask).ellipse((0, 0, n * 4 - 1, n * 4 - 1), fill=255)
     im.putalpha(mask.resize((n, n), Image.LANCZOS))
+    return im.crop((INNER, 0, n, n) if right else (0, 0, INNER, n))
+
+
+def tip(th, right, at):
+    """The tip of half(), a short line across it. at 1..20"""
+    n = 2 * INNER
+    p = D._Pen(th, (n, n), "#000000")
+    a = 80 - 8 * at if right else 100 + 8 * at
+    p.arc(INNER, INNER, SCALE_R + 3, a - 5, a + 5, "#ffffff", 7)
+    im = Image.new("RGB", p.size, "#ffffff")
+    im.putalpha(p.done().convert("L"))
     return im.crop((INNER, 0, n, n) if right else (0, 0, INNER, n))
 
 
@@ -56,6 +74,7 @@ class CompactView(D.DeviceView):
         photo = lambda im: ImageTk.PhotoImage(im, master=self)
         self.ring = lru_cache(maxsize=256)(lambda *a: photo(ring(th, *a)))
         self.half = lru_cache(maxsize=1024)(lambda *a: photo(half(th, *a)))
+        self.tip = lru_cache(maxsize=64)(lambda *a: photo(tip(th, *a)))
         self.small_phones = photo(D.phones(th).resize((16, 16), Image.LANCZOS))
         self.picture = lru_cache(maxsize=256)(self._picture)
 
@@ -146,6 +165,7 @@ class CompactView(D.DeviceView):
         w, h = self.dims
         self.now = (self.now + [None] * 4 * len(pages))[:4 * len(pages)]
         self.set = {k: v for k, v in self.set.items() if k < len(self.now)}
+        self.tips = D.Tips()                     # perhaps other pages
         p = D._Pen(th, (w, h), th.window)
         edge, face, ink = mix(th.device, "#ffffff", .16), mix(th.device, "#ffffff", .07), "#d8d8e0"
         p.box((2, 2, w - 2, h - 2), 14, th.device, mix(th.window, th.text, .22), 1.5)
@@ -200,12 +220,14 @@ class CompactView(D.DeviceView):
                     self.create_text(x, y, text=str(vol[mine]), fill="#ffffff", font=self.th.font(11, "bold"),
                                      tags=("live", "value"))
                 else:
-                    colour = D.colour_of(page["colors"][c])
+                    colours = D.colours_of(page["colors"][c])
                     for k in (0, 1):             # a program has one level, it is on both sides
                         v = bars[min(k, len(bars) - 1)] if bars else 0
-                        put((x, y), self.half(bool(k), 20 if off == 3 or len(vol or ()) > 1 and off >> k & 1 else round(v / 5),
-                                              D.OFF if off == 3 or len(vol or ()) > 1 and off >> k & 1 else colour),
-                            anchor="w" if k else "e")
+                        mute = off == 3 or len(vol or ()) > 1 and off >> k & 1
+                        side, high = {"anchor": "w" if k else "e"}, round(self.tips.now((n, k), 0 if mute else v) / 5)
+                        put((x, y), self.half(bool(k), 20 if mute else round(v / 5), *((D.OFF,) * 2 if mute else colours)), **side)
+                        if high and not mute:
+                            put((x, y), self.tip(bool(k), high), **side)
                 if page["icons"][c]:
                     put(self._xy(at, icon), self.picture(page["icons"][c], "gone" if off == 3 else ""))
             if page["buttons"][c] not in ("", "none"):

@@ -11,6 +11,7 @@ from tkinter import ttk
 from PIL import Image, ImageDraw, ImageTk
 
 from i18n import T
+from render import parse_rgb
 from themes import mix
 
 W, H = 672, 552
@@ -23,12 +24,15 @@ SIDE = {"mute": (516, 66, 648, 126), "link": (516, 132, 579, 192), "page": (585,
         "creator": (516, 198, 648, 338)}                   # ends with the display
 DIAL, DIAL_R = (582, 419.5), 62.5                          # as high as the knobs and buttons together
 
+HEAD = (516, 354)                                          # top left of head(), on the blocks of the pixel look
+
 FORM = (74, 520)                                           # beside it when locked: another view
 PIN = (108, 520)                                           # beside that: the device keeps its page
 LOCK = (40, 520)                                           # the padlock at the bottom left
 BAR_TOP, BAR_H = 78, 120                                   # level bars on the display
 RED = "#ff5252"
 OFF = "#4a4a54"                                            # what is muted
+REST_S = 1.5                                               # so long the tip of a bar stays, as in the Windows software
 
 PIXEL_CHAIN = ("......####.", ".....#....#", "....#.....#", "....#..#..#", "......#..#.", "..##.#.##..",
                ".#..#......", "#..#..#....", "#.....#....", "#....#.....", ".####......")
@@ -114,6 +118,33 @@ def frame(th, w, h, r, colour):
     return im
 
 
+def head(th, percent):
+    """The ring of the headphone dial as far as it is filled, over the one in body(). Its place is HEAD."""
+    p = _Pen(th, (135, 135), "#000000")
+    p.arc(DIAL[0] - HEAD[0], DIAL[1] - HEAD[1], DIAL_R, 122, 122 + 2.96 * percent, "#ffffff", 9)
+    im = Image.new("RGB", p.size, th.accent)
+    im.putalpha(p.done().convert("L"))
+    return im
+
+
+class Tips:
+    """The tip of a bar: a louder sound pushes it up, there it rests and then falls, faster and faster."""
+
+    def __init__(self):
+        self.at = {}                                       # bar -> (highest level, when)
+
+    def now(self, key, level, t=None):
+        """Where the tip of this bar is, with the level it has now. Both 0..100."""
+        t = time.monotonic() if t is None else t
+        top, since = self.at.get(key, (0, t))
+        fall = max(0, t - since - REST_S)
+        y = top - 8 * fall - 15 * fall * fall              # measured: 6 percent in the first 0.43 s
+        if level >= y:
+            self.at[key] = level, t
+            return level
+        return y
+
+
 def phones(th):
     """Small headphones on a side button: this mix is the one you hear."""
     p = _Pen(th, (24, 21), mix(th.device, "#ffffff", .07))
@@ -182,12 +213,13 @@ def pushpin(p, x, y, ink, on):
         p.line([(x - 1, y + 1), (x - 9, y + 9)], ink, 2)
 
 
-def colour_of(spec):
-    """First colour of a name, #rrggbb or a gradient, as #rrggbb."""
+def colours_of(spec):
+    """(bottom, top) of a bar as #rrggbb: from a name, #rrggbb or a gradient."""
+    stops = spec if isinstance(spec, list) else [s.strip() for s in str(spec).split(",") if s.strip()]
     try:
-        return mix(spec[0] if isinstance(spec, list) else str(spec).split(",")[0].strip(), "#000000", 0)
-    except Exception:
-        return "#808080"
+        return tuple("#%02x%02x%02x" % parse_rgb(s) for s in (stops[0], stops[-1]))
+    except (ValueError, IndexError):
+        return ("#808080",) * 2
 
 
 def body(th, place):
@@ -259,11 +291,13 @@ class DeviceView(tk.Canvas):
         self.text = self.over = None                       # shown at the bottom instead of the name
         self.pressed = self.turning = self.wheel = None
         self.now, self.last = [None] * 4, None             # volumes per knob: [creator, audience] or [program]
+        self.tips = Tips()
         self.set = {}                                      # knob -> (the same as turned here, until; None = still held)
         self.mix = self.heard = None                       # the mix the knobs here change, the one the device plays
         self.linked = False                                # the knobs here change both
         self.phones = ImageTk.PhotoImage(phones(th), master=self)
         self.knob = lru_cache(maxsize=256)(lambda *a: ImageTk.PhotoImage(knob(th, *a), master=self))
+        self.head = lru_cache(maxsize=128)(lambda n: ImageTk.PhotoImage(head(th, n), master=self))
         self.frame = lru_cache(maxsize=32)(lambda *a: ImageTk.PhotoImage(frame(th, *a), master=self))
         for event, step in (("<Button-4>", -1), ("<Button-5>", 1)):
             self.bind(event, lambda e, s=step: self._wheel(e, s))
@@ -435,12 +469,13 @@ class DeviceView(tk.Canvas):
                 x, top = DISPLAY[0] + 120 * c + x, DISPLAY[1] + BAR_TOP
                 v = bars[k] if bars and k < len(bars) else 0
                 y = top + BAR_H - round(v * BAR_H / 100)
+                tip = top + BAR_H - round(self.tips.now((c, k), 0 if off == 3 or off >> k & 1 else v) * BAR_H / 100)
                 for a, b in ((x - 8, x), (x + 2, x + 10)):
                     if off == 3 or off >> k & 1:
                         box(a, top, b, top + BAR_H, OFF)
                         continue
                     box(a, top, b, y, self.track)          # the bar itself is part of the picture
-                    box(a, y - 1, b, y, self.cap)
+                    box(a, tip - 1, b, tip, self.cap)
                 if vol and k < len(vol):
                     y = top + BAR_H - round(vol[k] * BAR_H / 100)
                     box(x + 12, y, x + 13, top + BAR_H, "#ffffff")
@@ -459,9 +494,7 @@ class DeviceView(tk.Canvas):
         if self.linked:
             self._mark(SIDE["link"], self.th.accent)
         if s["head"]:
-            r = DIAL_R - 4.5
-            self.create_arc(DIAL[0] - r, DIAL[1] - r, DIAL[0] + r, DIAL[1] + r, start=238, style="arc", width=5,
-                            extent=-2.96 * s["head"], outline=self.th.accent, tags="live")
+            self.create_image(*HEAD, anchor="nw", image=self.head(s["head"]), tags="live")
 
     def _mark(self, box, colour, r=9):
         """The button in this box is on."""
@@ -620,6 +653,8 @@ class DeviceView(tk.Canvas):
     def show(self, display, names, current, place):
         """`display` = what the panel shows (480 x 272), `names` of the pages, the chosen `place`."""
         th = self.th
+        if not self.shown or self.shown[2] != current:
+            self.tips = Tips()                             # another page, other bars
         self.shown = display, names, current, place
         im = self.body(place).copy()
         im.paste(display, DISPLAY)

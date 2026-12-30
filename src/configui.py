@@ -224,6 +224,9 @@ def lerp_stops(stops, t):
 
 
 def spec_from_text(text):
+    """What is in the field -> a colour or [first, last]. A list is one already."""
+    if isinstance(text, list):
+        return text or "grey"
     parts = [p.strip() for p in str(text).split(",") if p.strip()]
     if len(parts) <= 1:
         return parts[0] if parts else "grey"
