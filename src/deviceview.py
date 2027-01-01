@@ -328,7 +328,7 @@ class DeviceView(tk.Canvas):
         elif self.over == ("form", 0):
             text = T("Other view: large, lying, upright")
         elif self.over == ("pin", 0):
-            text = T("Change pages on the device again") if self.pinned else T("Keep the page on the device")
+            text = T("Change pages on the device again") if self.pinned else T("The device keeps its page while you turn pages here")
         elif self.locked and self.over == ("side", "creator"):
             text = T("Headphone symbol: the mix you hear")
         self.itemconfigure("line", text=text or "STREAM 200 XLR", fill=self.th.accent if text else "#8a8a96")

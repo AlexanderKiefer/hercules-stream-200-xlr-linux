@@ -4,6 +4,7 @@ A theme needs four colours; the others are mixed from them (themes/README.md). T
 the user, not to a profile, and is kept in the file `theme` next to `language`.
 """
 import os
+import re
 import sys
 
 try:
@@ -259,6 +260,12 @@ def selftest():
                 bad.append("%s: no bar colours" % name)
             elif min(contrast(c, look["background"]) for c in look["bars"]) < 3:
                 bad.append("%s: a bar is hard to see" % name)
+    some = next(iter(found.values()), None)
+    for f in sorted(os.listdir(paths.SRC)) if some else ():    # a colour that does not exist breaks a window
+        if f.endswith(".py"):
+            with open(os.path.join(paths.SRC, f), encoding="utf-8") as fh:
+                bad += ["%s: no %r in a theme" % (f, k) for k in sorted(set(re.findall(r"\bth\.([a-z_]+)", fh.read())))
+                        if not hasattr(some, k)]
     for b in bad:
         print("  theme " + b)
     print("  themes: %d, backgrounds: %d: %s" % (len(found), len(pictures), "FAIL" if bad else "OK"))

@@ -7,6 +7,7 @@ Layout: src/ (code), icons/ (user-selectable), fonts/ (labels), logs/ (run outpu
 checkout), config.toml + start.sh at the root.
 """
 import os
+import re
 import stat
 
 ROOT        = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # src/ -> repo root
@@ -67,9 +68,25 @@ INSTALL_APPIMAGE = os.path.join(INSTALL_DIR, "Hercules-Stream.AppImage")
 EPHEMERAL_DIRS = None   # None -> the default throwaway set below; a list overrides it (tests)
 
 
+def _user_dirs(text, home):
+    """Download and desktop folder from the text of user-dirs.dirs: a German desktop calls it "Schreibtisch".
+    A folder that is switched off there points to the home folder itself, which is no throwaway place."""
+    found = re.findall(r'^\s*XDG_(?:DOWNLOAD|DESKTOP)_DIR="([^"]+)"', text, re.M)
+    found = [os.path.normpath(re.sub(r"^\$HOME(?=/|$)", lambda m: home, f)) for f in found]
+    return [f for f in found if os.path.isabs(f) and f not in ("/", os.path.normpath(home))]
+
+
 def _ephemeral_dirs():
+    if EPHEMERAL_DIRS is not None:
+        return EPHEMERAL_DIRS
     home = os.path.expanduser("~")
-    return EPHEMERAL_DIRS if EPHEMERAL_DIRS is not None else [
+    try:
+        with open(os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config"),
+                               "user-dirs.dirs"), encoding="utf-8") as f:
+            named = _user_dirs(f.read(), home)
+    except (OSError, ValueError):
+        named = []
+    return named + [
         os.environ.get("XDG_DOWNLOAD_DIR") or os.path.join(home, "Downloads"),
         os.path.join(home, "Desktop"), "/tmp", "/var/tmp", "/media", "/mnt", "/run/media"]
 

@@ -30,7 +30,7 @@ else
 fi
 
 # 3) udev rule for non-root libusb access (uaccess -> active KDE/SteamOS user gets an ACL).
-RULE=99-hercules-stream.rules
+RULE=70-hercules-stream.rules
 STEAMOS=0
 command -v steamos-readonly >/dev/null 2>&1 && STEAMOS=1
 
@@ -40,6 +40,7 @@ if [ "$STEAMOS" = 1 ]; then
   sudo steamos-readonly disable
 fi
 sudo cp "$RULE" /etc/udev/rules.d/
+sudo rm -f /etc/udev/rules.d/99-hercules-stream.rules   # up to 1.7.4
 sudo udevadm control --reload-rules
 sudo udevadm trigger
 [ "$STEAMOS" = 1 ] && sudo steamos-readonly enable || true

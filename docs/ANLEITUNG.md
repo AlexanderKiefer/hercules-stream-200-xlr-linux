@@ -99,7 +99,8 @@ Die Anmeldung bei OBS, Discord und Twitch ist nie in der Datei, auf einem neuen 
 auch nicht dazu. Startet eine Datei etwas auf deinem PC, zeigt die Software es dir vorher. Bei fremden Dateien im
 Zweifel **Nein** wählen.
 
-Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder im Tray-Menü einschaltest.
+Ob die Software beim Anmelden startet und nach Updates sucht, wählst du im Fenster beim ersten Start, unter **Einstellungen**
+oder im Tray-Menü.
 
 ## Aktionen für Tasten
 
@@ -110,7 +111,7 @@ Beim Anmelden startet die Software nur, wenn du das unter **Einstellungen** oder
 | Lautstärke / Pegel setzen | eine Quelle lauter, leiser oder fest / mehrere Spuren auf einmal |
 | Medien, Klang | Play / Pause, Titel wechseln, eine Klangdatei abspielen |
 | Webseite, Datei, Programm, Befehl | öffnen oder starten |
-| Kürzel | drückt Tasten wie eine Tastatur (braucht Zugriff auf `/dev/uinput`, unter SteamOS vorhanden) |
+| Kürzel | drückt Tasten wie eine Tastatur (auf manchen Systemen vorher einmal **Erlauben…** drücken) |
 | Seite, Profil | wechseln |
 | Discord | Mikrofon, Ton, Sprachkanal und mehr, siehe [Discord](#discord-auf-tasten-und-reglern) |
 | OBS | Szenen, Aufnahme, Stream, Quellen, Filter und mehr, siehe [OBS](#obs-auf-tasten-und-reglern) |
@@ -138,7 +139,7 @@ Für „Optisch“ gibt es keinen Pegel. Ein zweiter Klick auf das Schloss holt 
 
 **Seite festhalten:** Mit der Stecknadel unten links bleibt das Gerät auf seiner Seite, auch wenn du im Fenster eine andere
 wählst. Regler und Tasten im Fenster gehören dann zur dort gezeigten Seite. Die Seite am Gerät ist oben umrandet. Ein
-zweiter Klick löst sie wieder.
+zweiter Klick löst sie wieder, die Seitentaste am Gerät auch.
 
 **Kompakt:** Das Symbol neben dem Schloss wechselt die Ansicht: groß, liegende Leiste, stehende Leiste. In der Leiste ist
 der Ring am Regler die Lautstärke, die zwei Halbkreise innen sind die Pegel (links Creator, rechts Audience). Namen
@@ -303,6 +304,8 @@ löscht sie dort. Nachrichten und Ankündigungen stehen im Profil, beim Teilen e
 |---|---|
 | `Hercules_System` fehlt | In den Toneinstellungen beim Hercules das Profil „Mehrkanal“ oder „Pro Audio“ wählen, Software neu starten |
 | Kein Ton aus einem Programm | Ausgabe des Programms auf „Default“ oder `Hercules_System` stellen, Balken und Stummschaltung prüfen |
+| Browser, Spotify oder Videoplayer sind leise oder stumm, obwohl ihr Regler oben ist | Auf Seite 1 den Regler **System** aufdrehen. Ihr Ton läuft durch ihn hindurch, beide Regler wirken zusammen. Für volle Lautstärke müssen beide oben sein, dazu der Kopfhörerregler |
+| Ubuntu: Ein Doppelklick auf die heruntergeladene Datei tut nichts | Datei in **Downloads** lassen, Rechtsklick → **Eigenschaften** → Ausführen als Programm einschalten, dann dort doppelklicken. Auf dem Schreibtisch klappt der Doppelklick nicht |
 | Andere hören deine Spiele oder sich selbst | Als Mikrofon **Hercules_XLR_Pure** statt „Multichannel“ wählen |
 | Dich hört trotzdem niemand, der XLR-Balken im Streamer-Modus bleibt leer | `alsamixer` öffnen, mit F6 das Hercules wählen, F4 drücken und jeden stummen Aufnahmekanal einschalten (Leertaste oder M) |
 | Die Twitch-Tasten sind grau | Clip und Marker gehen nur, während du live bist. Sonst unter **Plugins → Twitch** nachsehen: Ist die Erlaubnis abgelaufen, einmal **Verbinden** drücken |
@@ -317,6 +320,6 @@ Hilft das nicht, starte die Software mit `--debug` und melde das Problem mit dem
 
 - Twitch: Clip, Marker, Zuschauerzahl und Werbung während eines echten Streams, Abwehrmodus (nur gegen eine Nachbildung
   geprüft)
-- Andere Distributionen als SteamOS
+- Andere Distributionen als SteamOS, Ubuntu 26.04 und Linux Mint 27, unter Ubuntu die Kürzel
 - Line In, Optisch, Music und Aux als Regler
 - Der Eingang **Hercules_Audience** in OBS (am Gerät mit einem Testton geprüft)

@@ -11,6 +11,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- An entry among the programs of the desktop after the first start of the AppImage, so that it can be started again
+  without the downloaded file.
+- The settings window follows when the page is changed on the device. It waits while you type or hold the mouse button.
+- Knobs for programs work while the program plays nothing. The volume is set as soon as it starts to.
+- **Start at login** and **Check for updates automatically** in the start message, ticked the first time. Nothing is
+  searched before the message is closed.
+- A button that gives the software the right to press keys, next to the field for a keyboard shortcut.
+
+### Changed
+- The first start asks once for everything that is missing, in plain words, and needs the password once. The settings
+  are created without a question.
+- Without a chosen language the software uses the one of the system, if there is a translation.
+- The search for updates is on unless it was switched off.
+- The page button of the device releases the pin of the streamer mode, and the window follows again.
+
+### Fixed
+- A page chosen in the window appears on the device at once instead of after half a second.
+- The windows open faster, and the settings no longer flash up empty while they are built.
+- The udev rule was numbered too high for systemd to grant access when the device is plugged in. It worked only where
+  the user is in the group `plugdev`, or after logging in again. An old rule is replaced only if access is missing.
+- The download and desktop folder are recognised in every language, for example "Schreibtisch".
+- The field for a keyboard shortcut was missing on systems where the user may not write to `/dev/uinput`, for example
+  Ubuntu.
+- Knobs for programs (browser, Spotify, the default output) lagged behind on slow PCs. The display now follows as soon as
+  the volume is set, and a knob that is being turned needs fewer calls to the sound system.
+
 ## [1.7.4] - 2026-12-31
 
 ### Fixed

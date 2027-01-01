@@ -1,0 +1,3 @@
+# Hercules Stream: buttons that press keys need /dev/uinput.
+# Any program of the logged-in user may then press keys, too. Installed only when the user asks for it.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

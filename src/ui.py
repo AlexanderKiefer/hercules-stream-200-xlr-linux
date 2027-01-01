@@ -81,6 +81,7 @@ def selftest():
     """Offline: the bundled config parses and every module's own checks pass."""
     import actions
     import backup
+    import firstrun
     import render
     import stream200
     ok = audio.selftest()
@@ -112,6 +113,7 @@ def selftest():
     import profiles
     import themes
     ok = i18n.selftest() and ok
+    ok = firstrun.selftest() and ok
     ok = profiles.selftest() and ok
     ok = backup.selftest() and ok
     ok = themes.selftest() and ok
@@ -154,6 +156,9 @@ def main():
         pass
     own_cfg = next((args[args.index(k) + 1] for k in ("-c", "--config") if k in args), None)
     cfgpath = own_cfg or config_path()       # repo config.toml (dev) or XDG home (packaged)
+    if daemonctl.daemon_pid() not in (None, os.getpid()) and daemonctl.daemon_program():      # started twice: show its window
+        daemonctl.open_editor(cfgpath)
+        single_instance()                    # says so and ends
     import firstrun
     if "--no-preflight" not in args:         # dialogs for missing config / udev rule / tools
         firstrun.preflight(cfgpath)
@@ -167,8 +172,6 @@ def main():
     if cv > CONFIG_VERSION:
         print("note: config_version %d is newer than this build understands (%d) — "
               "unknown keys are ignored; compare with config.example.toml" % (cv, CONFIG_VERSION))
-    if daemonctl.daemon_pid() not in (None, os.getpid()) and daemonctl.daemon_program():      # started twice: show its window
-        daemonctl.open_editor(cfgpath)
     lock = single_instance()                 # held (fd open) until the process exits
     if os.environ.get("DISPLAY") and not os.environ.get("HERCULES_WINDOW"):
         os.environ["HERCULES_WINDOW"] = "1"      # not again after a restart in place

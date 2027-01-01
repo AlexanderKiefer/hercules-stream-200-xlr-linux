@@ -3,16 +3,11 @@
 Runs before ui.py touches the device. Instead of dying on a missing config or an
 unreadable USB node it explains and fixes interactively:
 
-  - host tools: `pactl`/`parec` (PipeWire/Pulse client tools) must exist — offers to
-    install the distro's client-tools package via pkexec (pacman/apt-get/dnf/zypper
-    detected), manual hint otherwise.
-  - config: offers to create the live config from config.example.toml (repo config.toml on
-    dev checkouts, ~/.config/hercules-stream/ on packaged runs — wherever paths.config_path()
-    resolved).
-  - device: distinguishes "not plugged in" (retry prompt) from "no permission on the USB
-    node" (offer to install the udev rule via pkexec — the native polkit password dialog —
-    then wait for access; replug prompt when the rule alone doesn't take, e.g. non-logind
-    setups where only the plug event applies MODE/GROUP).
+  - what needs root is asked for in ONE question and ONE password dialog (pkexec): the package with
+    `pactl`/`parec` (pacman/apt-get/dnf/zypper detected, manual hint otherwise) and the udev rule.
+  - device: "not plugged in" is no problem (the daemon waits in the tray); "no permission on the USB
+    node" needs the rule, then a replug prompt when the rule alone doesn't take.
+  - config: created from config.example.toml without a question.
 
 Dialog backends, picked at runtime: kdialog or zenity when a display session exists, console
 prompts on a TTY, and a non-interactive fallback otherwise (auto-create the config, print
@@ -40,23 +35,39 @@ from paths import ROOT
 
 TEMPLATE = os.path.join(ROOT, "config.example.toml")
 
-RULE_NAME = "99-hercules-stream.rules"
-RULE_DST = os.path.join("/etc/udev/rules.d", RULE_NAME)
+RULES = "/etc/udev/rules.d"
+RULE_NAME = "70-hercules-stream.rules"           # below 73-seat-late.rules, which is what acts on TAG+="uaccess"
+KEYS_RULE = "70-hercules-stream-keys.rules"      # the shortcuts of the buttons, only when the user wants them
+OLD_RULE = "99-hercules-stream.rules"            # up to 1.7.4: too late for uaccess, only the group plugdev worked
+RULE_DST = os.path.join(RULES, RULE_NAME)
 TITLE = "Hercules Stream"
 
-# Root half of the rule install. Mirrors setup.sh step 3, incl. the SteamOS
-# readonly dance; the EXIT trap re-locks the rootfs even when a step fails.
+# The half that runs as root: $1 = folder with the rules to install, the rest = a command that installs a
+# package. Mirrors setup.sh step 3, incl. the SteamOS readonly dance; the EXIT trap re-locks the rootfs
+# even when a step fails. Fresh systems have no package lists yet, hence the second try for apt-get.
 HELPER = """#!/bin/sh
 set -e
-ro=0
-command -v steamos-readonly >/dev/null 2>&1 && ro=1
-[ "$ro" = 1 ] && steamos-readonly disable
-trap '[ "$ro" = 1 ] && steamos-readonly enable' EXIT
-cp "$1" "%(dst)s"
-chmod 644 "%(dst)s"
-udevadm control --reload-rules
-udevadm trigger
-""" % {"dst": RULE_DST}
+dir=$1
+shift
+if ls "$dir"/*.rules >/dev/null 2>&1; then
+  ro=0
+  command -v steamos-readonly >/dev/null 2>&1 && ro=1
+  [ "$ro" = 1 ] && steamos-readonly disable
+  trap '[ "$ro" = 1 ] && steamos-readonly enable || true' EXIT
+  mkdir -p %(rules)s
+  for f in "$dir"/*.rules; do
+    cp "$f" %(rules)s/
+    chmod 644 "%(rules)s/${f##*/}"
+  done
+  if [ -e "$dir/%(rule)s" ]; then rm -f %(rules)s/%(old)s; fi
+  if [ -e "$dir/%(keys)s" ]; then modprobe uinput 2>/dev/null || true; fi
+  udevadm control --reload-rules
+  udevadm trigger
+fi
+if [ $# -gt 0 ]; then
+  "$@" || { [ "$1" = apt-get ] && apt-get update && "$@"; }
+fi
+""" % {"rules": RULES, "rule": RULE_NAME, "keys": KEYS_RULE, "old": OLD_RULE}
 
 
 # --------------------------------------------------------------------------- dialogs
@@ -190,27 +201,34 @@ def _pkexec(argv, manual):
     return False
 
 
-def install_rule_pkexec():
-    """Install the udev rule as root via the polkit password dialog. True on success."""
-    src = os.path.join(ROOT, RULE_NAME)
-    if not os.path.exists(src):
-        _info(T("Setup error"), T("udev rule %s not found in %s") % (RULE_NAME, ROOT), error=True)
-        return False
-    manual = ("sudo cp %s /etc/udev/rules.d/ && sudo udevadm control --reload-rules "
-              "&& sudo udevadm trigger" % src)
+def _manual(rules, cmd):
+    """The same for the terminal."""
+    out = ["sudo cp %s %s/" % (os.path.join(ROOT, r), RULES) for r in rules]
+    if rules:
+        out.append("sudo udevadm control --reload-rules && sudo udevadm trigger")
+    return "\n".join(out + (["sudo " + " ".join(cmd)] if cmd else []))
+
+
+def _as_root(rules=(), cmd=()):
+    """Install udev rules and a package with one password dialog. True on success."""
     tmp = tempfile.mkdtemp(prefix="hercules-stream-setup-")
     try:
         os.chmod(tmp, 0o755)
-        rule = os.path.join(tmp, RULE_NAME)
-        shutil.copyfile(src, rule)
-        os.chmod(rule, 0o644)
-        helper = os.path.join(tmp, "install-udev-rule.sh")
+        for r in rules:
+            shutil.copyfile(os.path.join(ROOT, r), os.path.join(tmp, r))
+            os.chmod(os.path.join(tmp, r), 0o644)
+        helper = os.path.join(tmp, "setup.sh")
         with open(helper, "w") as f:
             f.write(HELPER)
         os.chmod(helper, 0o755)
-        return _pkexec([helper, rule], manual)
+        return _pkexec([helper, tmp, *cmd], _manual(rules, cmd))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def allow_keys():
+    """Let the user press keys through /dev/uinput, for the shortcuts of the buttons. Waits for the dialog."""
+    return _as_root([KEYS_RULE])
 
 
 # --------------------------------------------------------------------------- preflight
@@ -226,31 +244,63 @@ PKG_MGRS = (
 )
 
 
-def _check_tools():
-    missing = [t for t in ("pactl", "parec") if not shutil.which(t)]
-    if not missing:
-        return
-    mgr = None
+def _missing_tools():
+    return [t for t in ("pactl", "parec") if not shutil.which(t)]
+
+
+def _installer():
+    """(command, package) for this distro, (None, None) if unknown."""
     if not shutil.which("steamos-readonly"):
-        mgr = next((m for m in PKG_MGRS if shutil.which(m[0])), None)
-    manual = ("sudo %s %s" % (" ".join(mgr[1]), mgr[2]) if mgr else
-              "install your distro's PipeWire/Pulse client tools "
-              "(package: libpulse / pulseaudio-utils)")
-    if mgr and _backend() != "none":
-        name, cmd, pkg = mgr
-        if _ask(T("Missing audio tools"),
-                T("%s not found — the daemon needs the PipeWire/Pulse client tools.\n\n"
-                "Install package '%s' now via %s? (asks for the administrator password)")
-                % (" and ".join(missing), pkg, name)):
-            if _pkexec(list(cmd) + [pkg], manual):
-                missing = [t for t in missing if not shutil.which(t)]
-                if not missing:
-                    print("installed %s — audio tools available" % pkg)
-                    return
-    _info(T("Missing audio tools"),
-          T("%s not found.\n%s, then start again.") % (" and ".join(missing), manual),
-          error=True)
-    sys.exit("missing host tools: %s — %s" % (", ".join(missing), manual))
+        for name, cmd, pkg in PKG_MGRS:
+            if shutil.which(name):
+                return [*cmd, pkg], pkg
+    return None, None
+
+
+def _stop(text, hint):
+    """Ends the start: nothing works without it."""
+    _info(T("Setup"), text, error=True)
+    sys.exit(hint)
+
+
+def _check_rights():
+    """Everything that needs the password, in one question. Returns the accessible device descriptor, or
+    None when nothing supported is plugged in: the daemon then idles in the tray and starts the moment a
+    device is hotplugged (stream200.run_daemon). sys.exit when something needed is still missing."""
+    usable, denied = _scan()
+    missing = _missing_tools()
+    if not missing and not denied:
+        return usable
+    cmd, pkg = _installer() if missing else (None, None)
+    if missing and not cmd:
+        hint = "libpulse / pulseaudio-utils"
+        _stop(T("The sound needs one more package. Please install it, then start the software again:\n\n%s") % hint,
+              "missing host tools: %s (package: %s)" % (", ".join(missing), hint))
+    # with the package, the permission is set up for later, too: the device may not be plugged in yet
+    rules = [] if os.path.exists(RULE_DST) or usable else [RULE_NAME]
+    if cmd or rules:
+        import devices
+        name = (denied or devices.SUPPORTED[0]).name
+        todo = ["• " + T("Permission to use the %s") % name] if rules else []
+        todo += ["• " + T("A small extra package for the sound (%s)") % pkg] if cmd else []
+        hint = "not set up yet. By hand:\n" + _manual(rules, cmd)
+        agreed = _ask(T("Setup"), T("This is still needed before the first start:\n\n%s\n\nSet it up now? "
+                                    "You will be asked for your password once.") % "\n".join(todo))
+        if agreed and not _as_root(rules, cmd or ()):
+            sys.exit(hint)                       # has said why
+        if not agreed or _missing_tools():
+            _stop(T("Without this the software cannot work. Start it again when you want to set it up."),
+                  hint)
+        usable = _wait_access(8) if denied else usable
+    while not usable:
+        usable, denied = _scan()
+        if usable or denied is None:
+            break
+        if not _ask(T("Setup"), T("Almost done. Please unplug the %s, plug it in again and then choose Yes.")
+                    % denied.name):
+            sys.exit("device present but not accessible — replug it (rule %s is installed)" % RULE_DST)
+        usable = _wait_access(5)
+    return usable
 
 
 def refresh_config(cfgpath, template):
@@ -296,57 +346,11 @@ def _check_config(cfgpath):
     example = TEMPLATE
     if not os.path.isfile(example):
         sys.exit("missing bundled config template: %s" % example)
-    # Non-interactive runs self-heal silently: a default config is harmless and the
-    # alternative (exit) would make a fresh login-autostart install fail forever.
-    if _backend() != "none":
-        if not _ask(T("Create config?"),
-                    T("No config found at\n%s\n\nCreate it from the bundled default "
-                    "(Main page: microphone, system, Discord, game)?") % cfgpath):
-            sys.exit("no config at %s\n  copy %s\n  there and edit lanes/icons "
-                     "(icons/README.md)" % (cfgpath, example))
     d = os.path.dirname(cfgpath)
     if d:
         os.makedirs(d, exist_ok=True)
     shutil.copyfile(example, cfgpath)
     print("created default config at %s" % cfgpath)
-
-
-def _check_device():
-    """Return the accessible device descriptor (devices.Device) if one is attached, or None when
-    nothing supported is plugged in — the daemon then idles in the tray with all functionality
-    off and starts the moment a device is hotplugged (no nagging dialog). sys.exit only on an
-    unresolved permission problem."""
-    while True:
-        usable, denied = _scan()
-        if usable:
-            return usable
-        if denied is None:
-            # Nothing supported is plugged in: don't nag. The daemon idles in the tray with all
-            # functionality off and brings the device up on hotplug (stream200.run_daemon).
-            return None
-        # present but EACCES on the node
-        if os.path.exists(RULE_DST):
-            if not _ask(T("No device access"),
-                        T("The udev rule is installed but the %s is not accessible yet.\n"
-                        "Unplug and replug it, then choose Yes to retry.") % denied.name):
-                sys.exit("device present but not accessible — replug it (rule %s is installed)"
-                         % RULE_DST)
-            _wait_access(5)
-            continue
-        if not _ask(T("Device permissions"),
-                    T("The %s was found, but this user may not access it yet.\n\n"
-                    "Install the udev permission rule now? (asks for the administrator "
-                    "password once)") % denied.name):
-            sys.exit("device present but not accessible — install the udev rule:\n"
-                     "  sudo cp %s /etc/udev/rules.d/ && sudo udevadm control --reload-rules"
-                     " && sudo udevadm trigger\nthen replug the device"
-                     % os.path.join(ROOT, RULE_NAME))
-        rule_ok = install_rule_pkexec()
-        if rule_ok:
-            got = _wait_access(8)
-            if got:
-                return got
-        # rule is in place now but the ACL didn't take → loop falls into the replug branch
 
 
 WANT = ("Hercules_System", "Hercules_XLR_Pure")      # output and input to select in Linux
@@ -416,10 +420,79 @@ def preflight(cfgpath):
     """All startup checks. Returns the accessible device descriptor (devices.Device), or None
     when no device is attached (the daemon idles in the tray until one is hotplugged); sys.exits
     on an unresolved tools/config/permission problem."""
-    _check_tools()
-    desc = _check_device()
+    desc = _check_rights()
     _check_config(cfgpath)
     return desc
+
+
+def selftest():
+    """Offline: what is asked for, and the half that runs as root with a pretended system."""
+    import devices
+    me, dev, log = globals(), devices.SUPPORTED[0], []
+    names = ("_scan", "_missing_tools", "_installer", "_ask", "_as_root", "_info", "_wait_access", "RULE_DST")
+    saved = {n: me[n] for n in names}
+
+    def run(scans, missing=(), yes=True, root=True, rule=False, mgr=(["apt-get", "install", "-y", "p"], "p")):
+        """-> (result, questions, [(rules, command)])"""
+        scans, missing, asked, done = list(scans), list(missing), [], []
+
+        def as_root(rules, cmd):
+            done.append((list(rules), list(cmd)))
+            if root and cmd:
+                missing.clear()
+            return root
+        me.update(_scan=lambda: scans.pop(0) if len(scans) > 1 else scans[0], _missing_tools=lambda: list(missing),
+                  _installer=lambda: mgr, _ask=lambda t, x: asked.append(x) or yes, _as_root=as_root,
+                  _info=lambda *a, **k: log.append(a), _wait_access=lambda s: scans[0][0],
+                  RULE_DST=__file__ if rule else "/nowhere/at/all")
+        try:
+            out = _check_rights()
+        except SystemExit:
+            out = "exit"
+        return out, len(asked), done
+    here, no, off = (dev, None), (None, dev), (None, None)
+    pkg = ["apt-get", "install", "-y", "p"]
+    try:
+        bad = [n for n, (got, want) in {
+            "all there": (run([here]), (dev, 0, [])),
+            "nothing plugged in": (run([off]), (None, 0, [])),
+            "permission": (run([no, here]), (dev, 1, [([RULE_NAME], [])])),
+            "both, one question": (run([no, here], ["pactl"]), (dev, 1, [([RULE_NAME], pkg)])),
+            "package, device later": (run([off], ["parec"]), (None, 1, [([RULE_NAME], pkg)])),
+            "package only": (run([here], ["parec"]), (dev, 1, [([], pkg)])),
+            "declined": (run([no], yes=False), ("exit", 1, [])),
+            "cancelled": (run([no], root=False), ("exit", 1, [([RULE_NAME], [])])),
+            "unknown system": (run([here], ["pactl"], mgr=(None, None)), ("exit", 0, [])),
+            "replugged": (run([no, no, here], rule=True), (dev, 1, [])),
+        }.items() if got != want]
+    finally:
+        me.update(saved)
+    if os.name == "posix":
+        with tempfile.TemporaryDirectory() as d:
+            etc, tools, rules = (os.path.join(d, n) for n in ("etc", "bin", "rules"))
+            for p in (etc, tools, rules):
+                os.mkdir(p)
+            open(os.path.join(etc, OLD_RULE), "w").close()
+            for r in (RULE_NAME, KEYS_RULE):
+                shutil.copyfile(os.path.join(ROOT, r), os.path.join(rules, r))
+            for name in ("udevadm", "modprobe", "steamos-readonly", "apt-get"):
+                with open(os.path.join(tools, name), "w") as f:
+                    f.write('#!/bin/sh\necho "%s $*" >> %s/log\n' % (name, d))
+                    if name == "apt-get":        # no package lists yet
+                        f.write('[ "$1" = update ] && touch %s/lists\n[ -e %s/lists ]\n' % (d, d))
+                os.chmod(os.path.join(tools, name), 0o755)
+            rc = subprocess.call(["sh", "-c", HELPER.replace(RULES, etc), "x", rules, *pkg],
+                                 env=dict(os.environ, PATH=tools + ":" + os.environ["PATH"]))
+            with open(os.path.join(d, "log")) as f:
+                log = f.read().splitlines()
+            if rc or sorted(os.listdir(etc)) != sorted([RULE_NAME, KEYS_RULE]) or log != [
+                    "steamos-readonly disable", "modprobe uinput", "udevadm control --reload-rules", "udevadm trigger",
+                    "apt-get install -y p", "apt-get update", "apt-get install -y p", "steamos-readonly enable"]:
+                bad.append("root half: %s %s %s" % (rc, os.listdir(etc), log))
+    if RULE_NAME > "73-seat-late.rules" or KEYS_RULE > "73-seat-late.rules":
+        bad.append("rule too late for uaccess")
+    print("  setup: %s" % ("OK" if not bad else "FAIL " + ", ".join(bad)))
+    return not bad
 
 
 if __name__ == "__main__":

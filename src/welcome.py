@@ -1,7 +1,8 @@
 """welcome.py — window at the start: which sound devices to select, and where the quick guide is.
 
 Started by firstrun.welcome() as its own process, at every start until the user ticks "Do not show
-this again". It only shows what is selected and changes no sound setting.
+this again". It shows what is selected and changes no sound setting; start at login and the search for
+updates can be chosen here, too.
 """
 import os
 import sys
@@ -12,8 +13,13 @@ import audio
 import configui
 import daemonctl
 import firstrun
+import paths
 import themes
 from i18n import T
+try:
+    import tray
+except ImportError:                              # run from source without dbus-next
+    tray = None
 
 
 class Welcome:
@@ -51,12 +57,20 @@ class Welcome:
         line(T("The input \"Multichannel\" is not only your microphone: it also carries games and system sound."))
         line(T("This program does not change these settings itself."), foreground=self.th.muted)
 
+        self.login = self.search = None          # ticked the first time; what stays ticked counts with OK
+        if tray:
+            self.login = tk.BooleanVar(value=tray.autostart_enabled() or not os.path.exists(tray.AUTOSTART_OPTOUT))
+            ttk.Checkbutton(f, text=T("Start at login"), variable=self.login).pack(anchor="w", pady=(4, 0))
+            if os.environ.get("APPIMAGE"):
+                self.search = tk.BooleanVar(value=tray.read_check_updates(paths.config_path()))
+                ttk.Checkbutton(f, text=T("Check for updates automatically"), variable=self.search).pack(
+                    anchor="w", pady=(4, 0))
         self.hide = tk.BooleanVar(value=False)
         ttk.Checkbutton(f, text=T("Do not show this again"), variable=self.hide).pack(anchor="w", pady=(4, 12))
         bar = ttk.Frame(f)
         bar.pack(fill="x")
         ttk.Button(bar, text=T("Open the quick guide"), command=self.guide).pack(side="left")
-        ttk.Button(bar, text="OK", command=self.close).pack(side="right")
+        ttk.Button(bar, text="OK", command=self.ok).pack(side="right")
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.update()
 
@@ -78,6 +92,13 @@ class Welcome:
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             pass
+
+    def ok(self):
+        if self.login and self.login.get() != tray.autostart_enabled():
+            (tray.autostart_enable if self.login.get() else tray.autostart_disable)()
+        if self.search and self.search.get() != tray.read_check_updates(paths.config_path()):
+            tray.write_check_updates(paths.config_path(), self.search.get())
+        self.close()
 
     def close(self):
         if self.hide.get():

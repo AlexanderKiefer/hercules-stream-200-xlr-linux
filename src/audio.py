@@ -248,6 +248,9 @@ def audio_snapshot():
     }
 
 
+LAST = {}                                        # match -> percent of a program, also while it plays nothing
+
+
 def lane_state(match, snap=None):
     """Read a lane's CURRENT volume/mute from PipeWire (read-only). Raw pct (can be >100).
     VU binding hints: "si" = tuple of ALL matched sink-input indices (apps like browsers run
@@ -284,10 +287,11 @@ def lane_state(match, snap=None):
         # meter only streams that are actually PLAYING (corked = paused = silent), and at
         # most 4 — a browser holds one stream per tab, no point tapping paused ones
         live = [si["index"] for si in hits if not si.get("corked")]
-        return {"pct": hits[0]["vol"] if hits[0]["vol"] is not None else 50,
+        LAST[match] = hits[0]["vol"] if hits[0]["vol"] is not None else 50
+        return {"pct": LAST[match],
                 "muted": hits[0]["mute"],
                 "si": tuple(sorted(live)[:4]), "dev": None}
-    return none
+    return dict(none, pct=LAST.get(match, 100)) if match else none
 
 
 class AudioWorker(threading.Thread):
@@ -296,7 +300,7 @@ class AudioWorker(threading.Thread):
     read -> clamp(cur+delta, 0..100) -> set (OS authoritative, never above 100%);
     ("mute", match); ("button", action); ("sync", page_idx, [matches]);
     ("meter", lane_idx, key) — (re)spawn a VU Meter (parec fork happens HERE, off-cadence).
-    Results (self.results): ("lane", match, pct, muted) | ("sync", page_idx, [states])
+    Results (self.results): ("lane", match, pct, muted[, "later"]) | ("sync", page_idx, [states])
     | ("meter", lane_idx, key, Meter-or-None)."""
 
     def __init__(self, verbose, dbg):
@@ -306,6 +310,19 @@ class AudioWorker(threading.Thread):
         self.verbose = verbose
         self.dbg = dbg
         self.meter_factory = None            # set by UI.run() (needs bars_live/usb imports)
+        self._forget()
+
+    FRESH = 0.5                              # seconds a reading serves the next detents
+
+    def _forget(self):
+        self._items = self._master = (-9.0, None)
+
+    def _inputs(self):
+        """The streams. Every pactl takes up to 30 ms on a slow PC, so a knob that is being turned goes on
+        with what was read and set a moment ago."""
+        if time.monotonic() - self._items[0] > self.FRESH:
+            self._items = (time.monotonic(), sink_inputs())
+        return self._items[1]
 
     def run(self):
         while True:
@@ -361,35 +378,47 @@ class AudioWorker(threading.Thread):
                 print("  (no capture source matches %r)" % mic)
             return
         if match in ("default", "master"):
-            cur = _first_pct(_pactl("get-sink-volume", "@DEFAULT_SINK@"))
+            at, known = self._master
+            if time.monotonic() - at > self.FRESH:
+                at = time.monotonic()
+                known = (_first_pct(_pactl("get-sink-volume", "@DEFAULT_SINK@")),
+                         _pactl("get-sink-mute", "@DEFAULT_SINK@").strip().endswith("yes"))
+            cur, muted = known
             if cur is None:
                 return
             tgt = max(0, min(100, cur + delta))
             if tgt != cur:
                 _pactl("set-sink-volume", "@DEFAULT_SINK@", "%d%%" % tgt)
-            muted = _pactl("get-sink-mute", "@DEFAULT_SINK@").strip().endswith("yes")
+            self._master = (at, (tgt, muted))
             if self.verbose:
                 print("  default sink %d%% -> %d%%" % (cur, tgt))
             self.results.put(("lane", match, tgt, muted))
             return
         shown = None
-        for si in match_inputs(match):
+        for si in match_inputs(match, self._inputs()):
             cur = si["vol"] if si["vol"] is not None else 0
             tgt = max(0, min(100, cur + delta))
             if tgt != cur:
                 _pactl("set-sink-input-volume", str(si["index"]), "%d%%" % tgt)
+                si["vol"] = tgt
             if self.verbose:
                 print("  %s #%d %d%% -> %d%%" %
                       (si["app"] or si["binary"] or si["media"], si["index"], cur, tgt))
             if shown is None:
                 shown = (tgt, si["mute"])
         if shown:
+            LAST[match] = shown[0]
             self.results.put(("lane", match, shown[0], shown[1]))
-        elif self.verbose:
-            print("  (no sink-input matches %r)" % match)
+        else:                                # plays nothing: _LautstaerkeHalter sets it when it starts to
+            LAST[match] = max(0, min(100, LAST.get(match, 100) + delta))
+            self.results.put(("lane", match, LAST[match], False, "later"))
+            if self.verbose:
+                print("  %s %d%% (not playing yet)" % (match, LAST[match]))
 
     def _handle(self, item):
         kind = item[0]
+        if kind != "vol":                    # may change what was read
+            self._forget()
         if kind == "vol":
             _, match, delta = item
             while True:                      # coalesce queued detents for the same lane
@@ -451,6 +480,7 @@ def cmd_list():
 def selftest():
     """Offline: a snapshot-backed lane read must not spawn pactl."""
     global _pactl
+    LAST.clear()
     real, calls = _pactl, []
     _pactl = lambda *a: (calls.append(a), "")[1]
     try:
@@ -463,8 +493,33 @@ def selftest():
                                               "dev": "@DEFAULT_SOURCE@"}
               and lane_state("spotify", snap)["si"] == (7,)
               and not calls)
+        # a turned knob reads once, then goes on from what it set
+        calls.clear()
+        _pactl = lambda *a: (calls.append(a), 'Sink Input #7\n\tMute: no\n\tVolume: front-left: 1 / 97% / 0 dB\n'
+                             '\t\tapplication.name = "Firefox"\n' if a[0] == "list" else "Volume: 50%" if "volume" in a[0] else "")[1]
+        w = AudioWorker(False, None)
+        for d in (1, 1, 5, -2):
+            w._handle(("vol", "browser", d))
+        sets = [c[2] for c in calls if c[0] == "set-sink-input-volume"]
+        ok = (ok and sets == ["98%", "99%", "100%", "98%"] and sum(c[0] == "list" for c in calls) == 1
+              and [w.results.get() for _ in range(4)][-1] == ("lane", "browser", 98, False))
+        calls.clear()
+        for d in (-1, -1):
+            w._handle(("vol", "default", d))
+        w._handle(("button", "none"))                # anything else: read again
+        w._handle(("vol", "default", -1))
+        ok = ok and [c[2] for c in calls if c[0] == "set-sink-volume"] == ["49%", "48%", "49%"]
+        calls.clear()                                # a program that plays nothing: its knob works all the same
+        while not w.results.empty():
+            w.results.get()
+        for item in (("vol", "nothing-plays", -5), ("vol", "nothing-plays", -5), ("setvol", "nothing-plays", 30)):
+            w._handle(item)
+        ok = (ok and [w.results.get() for _ in range(3)] == [("lane", "nothing-plays", v, False, "later") for v in (95, 90, 30)]
+              and lane_state("nothing-plays", snap)["pct"] == 30 and lane_state("never", snap)["pct"] == 100
+              and not any(c[0].startswith("set-") for c in calls))
     finally:
         _pactl = real
+        LAST.clear()
     print("audio selftest:", "PASS" if ok else "FAIL")
     return ok
 

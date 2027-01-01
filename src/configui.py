@@ -386,6 +386,13 @@ class ConfigUI:
         self._program, self._stay = os.readlink("/proc/self/exe"), None
         self.last_page = 0                       # the page the preview tracks (sticky on Display)
         self._turn = None                        # a page was chosen, the device does not know yet
+        self._dev_page = self._state_page = None         # the page the device shows, see _follow_page
+        self._typed = self._turned = 0           # when a key was pressed here, when a page was chosen here
+        if not hasattr(self, "_watch"):          # once, not for every theme; for "all", as the window has its own
+            self._watch, self._held = None, 0            # livelink.Client; since when is the mouse button down?
+            root.bind_all("<Key>", lambda e: setattr(self, "_typed", time.monotonic()), add="+")
+            root.bind_all("<Button-1>", lambda e: setattr(self, "_held", time.monotonic()), add="+")
+            root.bind_all("<ButtonRelease-1>", lambda e: setattr(self, "_held", 0), add="+")
         self.icon_values = scan_icons()
         self.match_values = match_candidates()
 
@@ -407,6 +414,7 @@ class ConfigUI:
             import tray
         except ImportError:                      # run from source without dbus-next
             tray = None
+        self._updates_on = bool(tray and tray.read_check_updates(path))         # as in the file
         self.tray, self.login_var = tray, tk.BooleanVar(value=bool(tray and tray.autostart_enabled()))
         if not hasattr(self, "front_var"):       # one for all themes
             self.front_var = tk.BooleanVar(value=os.path.exists(front_marker()))
@@ -478,7 +486,7 @@ class ConfigUI:
         if self.link:
             self.root.after_cancel(self._link_job)
             self.link.close()
-            self.link = self.canvas.locked = None
+            self.link = self.canvas.locked = self._dev_page = None
             self._no_compact()
             self.canvas.release()
             self.canvas.say(None)
@@ -494,6 +502,9 @@ class ConfigUI:
                 self.root.after_cancel(self._live_job)
                 self._live_push()
             import livelink
+            if self._watch:                      # the link with the levels tells the page, too
+                self._watch.close()
+            self._watch = self._dev_page = None
             self._full = tuple(max(v) for v in ((self.root.winfo_width(), self.root.winfo_reqwidth()),
                                                 (self.root.winfo_height(), self.root.winfo_reqheight())))
             self.link = livelink.Client()
@@ -612,6 +623,27 @@ class ConfigUI:
             self._asked = time.monotonic()
         self.link.send(*what)
 
+    def _allow_keys(self, button, then):
+        """The password dialog runs beside the window; `then` builds the field again without the hint."""
+        import firstrun
+        done = []
+        button.config(state="disabled")
+        threading.Thread(target=lambda: done.append(firstrun.allow_keys()), daemon=True).start()
+        end = []
+
+        def look():
+            if not button.winfo_exists():
+                return
+            if done and not end:                 # the system needs a moment to set the permission
+                end.append(time.monotonic() + (5 if done[0] else 0))
+            if os.access(actions.UINPUT, os.W_OK):
+                then()
+            elif end and time.monotonic() > end[0]:
+                button.config(state="normal")
+            else:
+                self.root.after(200, look)
+        look()
+
     def _pinned(self):
         """The device keeps its page, the large picture has its own."""
         return self.streamer["pin"] and self.view is self.canvas
@@ -635,7 +667,7 @@ class ConfigUI:
         if new:
             state = self._live_state = new
         elif not self.link.connected:
-            self._live_state = None
+            self._live_state = self._dev_page = None
             if state or self._live_key is None:
                 self._show_live()
             if not self.view.text:
@@ -647,6 +679,9 @@ class ConfigUI:
             self.view.say(None)
         self._say_hold(bool(state.get("hold")))
         first = self._told is None
+        turned, self._dev_page = self._dev_page not in (None, state["page"]), state["page"]
+        if turned and self._pinned():            # the page button of the device: what the pin promises is over
+            self.toggle_pin()
         if state["pages"] == len(self.page_vars) and state["page"] != self.last_page and (first or not self._pinned()):
             self.last_page = state["page"]
             self.nb.select(self.last_page)       # draws it
@@ -655,6 +690,36 @@ class ConfigUI:
             self._told = self.link.sock, want
             self.link.send("show", want)
         self._show_live()
+
+    def _follow_page(self):
+        """The settings: another page on the device is shown here, too, but not while the user is busy."""
+        self._page_job = self.root.after(60, self._follow_page)
+        if self.link or not self.profile:        # the other link does it; some other file has its own pages
+            return
+        if self._watch is None:
+            import livelink
+            self._watch = livelink.Client()
+        new, had = self._watch.sock is None, self._dev_page
+        state = self._watch.poll()
+        if new and self._watch.sock:
+            self._watch.send("follow", 1)
+        if not self._watch.connected:
+            if self._watch.sock:                 # silent for two seconds
+                self._watch.close()
+            self._dev_page = None
+        elif state:
+            self._state_page = state
+        state = self._state_page if self._watch.connected else None
+        i, now = self._raw_tab_index(), time.monotonic()
+        if (not state or state["page"] == had or now < self._typed + 2 or now < self._turned + 1
+                or now < self._held + 5 or str(self.root.tk.call("grab", "current"))):
+            return                               # had stays: done as soon as the user has finished
+        self._dev_page = page = state["page"]
+        if state["pages"] != len(self.page_vars) or page == self.last_page:
+            return
+        self.last_page = page
+        if i is not None and i < len(self.page_vars):          # not away from the microphone or the settings
+            self.choose_place(self.place)
 
     def _show_live(self):
         """The picture is drawn again only when more than the bars has changed."""
@@ -849,7 +914,11 @@ class ConfigUI:
     def show_page(self, i):
         if self.place[0] == "side":
             self.place = ("knob", 0)
-        self.last_page = self._turn = i          # the device turns to it, too
+        self.last_page = self._turn = i          # the device turns to it, too: at once if it has this page
+        self._turned = time.monotonic()
+        if self._watch and self._watch.connected and self._state_page and i < self._state_page["pages"] == len(self.page_vars):
+            self._watch.send("page", i)
+            self._dev_page, self._turn = i, None
         self.choose_place(self.place)
 
     @property
@@ -1189,7 +1258,7 @@ class ConfigUI:
             fr = ttk.Frame(p)
             shown = tk.StringVar(value=arg.partition("=")[0] or T("Click here and press the keys"))
             field = ttk.Entry(fr, textvariable=shown, width=32, state="readonly")
-            field.pack(side="left")
+            field.pack(anchor="w")
             held = {}
 
             def press(e):
@@ -1217,8 +1286,11 @@ class ConfigUI:
             field.bind("<FocusIn>", lambda e: held.clear())
             fr.field = field
             if not os.access(actions.UINPUT, os.W_OK):
-                ttk.Label(fr, text=T("No access to %s") % actions.UINPUT, foreground=self.th.error).pack(
-                    side="left", padx=(8, 0))
+                ttk.Label(fr, text=T("Linux does not let this software press keys yet."), foreground=self.th.bad,
+                          wraplength=330, justify="left").pack(anchor="w", pady=(6, 4))
+                allow = ttk.Button(fr, text=T("Allow…"), command=lambda: self._allow_keys(allow, detail))
+                allow.pack(anchor="w")
+                tip(allow, T("Asks for your password once. Other programs you start may then press keys, too."))
             return fr
 
         def detail():
@@ -1591,7 +1663,7 @@ class ConfigUI:
         """New widgets for the same settings; edits that are not saved yet are kept."""
         self._sync_all()
         clean, tab, page = self._clean, self._raw_tab_index(), self.last_page
-        for job in (self._pending, self._device_job, self._live_job):
+        for job in (self._pending, self._device_job, self._live_job, self._page_job):
             if job:
                 self.root.after_cancel(job)
         for w in self.root.winfo_children():
@@ -1609,6 +1681,7 @@ class ConfigUI:
         self.update_button = ttk.Button(parent, command=self.open_update)
         self._update_win = None
         self._show_device()
+        self._follow_page()
 
     def _build_footer(self, parent):
         """Save and close, below the preview."""
@@ -1646,6 +1719,15 @@ class ConfigUI:
             self.login_var.set(self.tray.autostart_enabled())
         if self.welcome_var.get() != firstrun.welcome_on():          # switched off in its own window
             self.welcome_var.set(firstrun.welcome_on())
+        if self.tray and self.profile and hasattr(self, "ui_vars"):     # the tray menu or the start message has written the file
+            on, var = self.tray.read_check_updates(self.path), self.ui_vars["check_updates"]
+            if on != self._updates_on and on != var.get():
+                clean = not self._dirty()
+                var.set(on)
+                if clean:
+                    self._sync_all()
+                    self._clean = self._sent = toml_dump(self.cfg)
+            self._updates_on = on
         if time.monotonic() > self._raised:      # bring_up() has let go
             self._keep_front()
         self._device_job = self.root.after(1000, self._show_device)
@@ -2261,7 +2343,8 @@ def main():
     if lock is None:                         # already open
         return
     cfg = load_cfg(path)
-    root = tk.Tk()
+    root = tk.Tk(className="hercules-stream")        # the desktop finds name and symbol with it, see tray.menu_entry
+    root.withdraw()                          # bring_up() shows it: not half built for a moment
     ui = ConfigUI(root, cfg, path)
     ui.lock = lock
     root.after(5000, ui._auto_backup)        # new after a change of the microphone or of the file by hand

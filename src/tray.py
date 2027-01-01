@@ -117,6 +117,40 @@ def autostart_default():
         autostart_enable()
 
 
+MENU_ENTRY = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"),
+                          "applications", APP_ID + ".desktop")
+
+
+def menu_entry():
+    """An entry among the programs of the desktop, so that it can be started again without the download.
+    Left alone if it starts the right file, or if another entry (of a tool) does that."""
+    target, folder = launch_cmd(), os.path.dirname(MENU_ENTRY)
+    os.makedirs(folder, exist_ok=True)
+    for name in os.listdir(folder):
+        if name.endswith(".desktop"):
+            try:
+                with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                    if target in f.read():
+                        return
+            except OSError:
+                pass                                     # a dead link
+    icon, mine = APP_ID, os.path.join(os.path.dirname(paths.INSTALL_APPIMAGE), APP_ID + ".png")
+    try:
+        os.makedirs(os.path.dirname(mine), exist_ok=True)
+        shutil.copyfile(os.path.join(os.environ.get("APPDIR", ""), APP_ID + ".png"), mine)
+        icon = mine
+    except OSError:
+        pass                                             # an entry without a picture still starts it
+    quoted = re.sub(r'(["`$\\])', r"\\\1", target).replace("\\", "\\\\").replace("%", "%%")
+    tmp = MENU_ENTRY + ".new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("[Desktop Entry]\nType=Application\nName=%s\nComment=Mixer for the Hercules Stream 200 XLR (unofficial)\n"
+                "Comment[de]=Mischpult für das Hercules Stream 200 XLR (inoffiziell)\n"
+                'Exec="%s"\nIcon=%s\nTerminal=false\nCategories=AudioVideo;Audio;Mixer;\nStartupWMClass=Hercules-stream\n'
+                % (APP_NAME, quoted, icon))
+    os.replace(tmp, MENU_ENTRY)
+
+
 def maybe_self_install():
     """Make the running AppImage persist. From a throwaway dir (a fresh download in ~/Downloads)
     copy it into INSTALL_APPIMAGE so the original can be deleted; from a real home (a tool
@@ -148,6 +182,10 @@ def maybe_self_install():
             cur = ""
         if launch_cmd() not in cur:                 # only rewrite when the target actually moved
             autostart_enable()                      # (re)point Exec= at install_target()
+    try:
+        menu_entry()
+    except OSError as e:
+        print("menu entry failed: %r" % e, file=sys.stderr, flush=True)
 
 
 # --------------------------------------------------------------------------- the icon
@@ -297,12 +335,13 @@ def _selftest():
     # self-install: relocate a throwaway copy, adopt a deliberately-placed one, repoint autostart.
     # INSTALL_APPIMAGE / EPHEMERAL_DIRS live in paths, so override them there (functions read the
     # module globals at call time); AUTOSTART_* are tray globals -> point them at the temp dir too.
-    global AUTOSTART_ENTRY, AUTOSTART_OPTOUT
-    _saved = (AUTOSTART_ENTRY, AUTOSTART_OPTOUT, paths.INSTALL_APPIMAGE,
+    global AUTOSTART_ENTRY, AUTOSTART_OPTOUT, MENU_ENTRY
+    _saved = (AUTOSTART_ENTRY, AUTOSTART_OPTOUT, MENU_ENTRY, paths.INSTALL_APPIMAGE,
               paths.EPHEMERAL_DIRS, os.environ.get("APPIMAGE"))
     with tempfile.TemporaryDirectory() as d:
         AUTOSTART_ENTRY = os.path.join(d, "autostart", APP_ID + ".desktop")
         AUTOSTART_OPTOUT = os.path.join(d, "state", "autostart-disabled")
+        MENU_ENTRY = os.path.join(d, "applications", APP_ID + ".desktop")
         paths.INSTALL_APPIMAGE = os.path.join(d, "share", "Hercules-Stream.AppImage")
         dl = os.path.join(d, "Downloads"); os.makedirs(dl)
         paths.EPHEMERAL_DIRS = [dl]                             # only this dir counts as throwaway
@@ -314,6 +353,11 @@ def _selftest():
         assert os.path.exists(paths.INSTALL_APPIMAGE), "a throwaway copy must be relocated"
         assert launch_cmd() == paths.INSTALL_APPIMAGE, "launch target must be the install path"
         assert paths.INSTALL_APPIMAGE in open(AUTOSTART_ENTRY).read(), "autostart must be repointed"
+        entry = open(MENU_ENTRY, encoding="utf-8").read()
+        assert 'Exec="%s"\n' % paths.INSTALL_APPIMAGE in entry and "\nIcon=" in entry, "the program menu starts the copy"
+        with open(MENU_ENTRY, "a") as f: f.write("# mine\n")
+        maybe_self_install()
+        assert open(MENU_ENTRY, encoding="utf-8").read().endswith("# mine\n"), "a good entry is left alone"
         placed = os.path.join(d, "toolbin", "Hercules-Stream.AppImage")   # a tool's / deliberate home
         os.makedirs(os.path.dirname(placed))
         with open(placed, "wb") as f: f.write(b"#!/bin/sh\ntrue\n")
@@ -321,7 +365,14 @@ def _selftest():
         maybe_self_install()                                    # not ephemeral -> adopt in place, no copy
         assert launch_cmd() == placed, "a placed AppImage is adopted, not duplicated"
         assert placed in open(AUTOSTART_ENTRY).read(), "autostart follows the adopted copy"
-    (AUTOSTART_ENTRY, AUTOSTART_OPTOUT, paths.INSTALL_APPIMAGE,
+        assert placed in open(MENU_ENTRY, encoding="utf-8").read(), "the program menu follows, too"
+        os.unlink(MENU_ENTRY)
+        with open(os.path.join(os.path.dirname(MENU_ENTRY), "tool.desktop"), "w") as f: f.write("Exec=%s\n" % placed)
+        maybe_self_install()
+        assert not os.path.exists(MENU_ENTRY), "a tool has made an entry, no second one"
+    assert paths._user_dirs('XDG_DESKTOP_DIR="$HOME/Schreibtisch"\n#XDG_DOWNLOAD_DIR="/x"\nXDG_DOWNLOAD_DIR="$HOME/"\n'
+                            'XDG_MUSIC_DIR="$HOME/Musik"\n', "/home/a") == ["/home/a/Schreibtisch"]
+    (AUTOSTART_ENTRY, AUTOSTART_OPTOUT, MENU_ENTRY, paths.INSTALL_APPIMAGE,
      paths.EPHEMERAL_DIRS, _ai) = _saved
     if _ai is None: os.environ.pop("APPIMAGE", None)
     else: os.environ["APPIMAGE"] = _ai
@@ -681,7 +732,7 @@ async def _check_for_update(menu):
         if on != menu.check_updates:
             menu.check_updates = on
             menu._refresh()
-        if not on:
+        if not on or daemonctl.is_open("welcome"):       # asks whether to search
             delay = 3                           # notice soon when it is switched on
             continue
         try:

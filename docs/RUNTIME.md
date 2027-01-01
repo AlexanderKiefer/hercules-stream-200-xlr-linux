@@ -43,8 +43,9 @@ beside the AppImage; a local build without `zsync` still embeds the update-info 
 `.zsync`. The update window (`src/updatewin.py`) loads the full file, compares
 its checksum with the one GitHub gives and swaps it (`src/updates.py`).
 
-With `[ui] check_updates` on (AppImage only, off by default) the tray looks for a newer release 3 s after
-the start and every six hours, without the GitHub API. It opens the update window once per version:
+With `[ui] check_updates` on (AppImage only, on by default) the tray looks for a newer release 3 s after
+the start and every six hours, without the GitHub API, but not while the start message is open, where it can be
+switched off. It opens the update window once per version:
 **Update now**, **Not now** (offered again at the next start) or **Skip this version** (`update_skipped`
 next to `config.toml`). The editor shows a button while a newer version is known (`update_found`), and
 its About page can search by hand. The setting can be changed in
@@ -59,20 +60,23 @@ builds have none.
 
 ## First-run preflight (`src/firstrun.py`)
 
-Runs on every daemon start (`--no-preflight` skips). Before touching the device, checks host
-tools (`pactl`/`parec` — offers a pkexec install of the distro's client-tools package,
-pacman/apt-get/dnf/zypper detected, `libpulse` / `pulseaudio-utils`; manual hint on SteamOS or
-unknown distros), offers to create the live config from `config.example.toml` (later defaults replace it only while
-it is unedited, tracked by the hash in `config.toml.default`), and sorts out
-device access — "not plugged in" no longer blocks or prompts: preflight returns `None` and the
-daemon idles in the tray (everything off) until a device is hotplugged (`stream200.run_daemon`). An EACCES on the USB node still gets an offer to install the udev rule
-via **pkexec** (native polkit password dialog; the root helper + rule are copied to a temp dir
-first because root cannot read inside the AppImage's FUSE mount), then a wait-for-access /
-replug-retry loop, and the daemon continues. Dialogs are kdialog/zenity
-(detected), console prompts on a TTY, or a non-interactive fallback (auto-creates the config,
-fails loud on blockers) so login-autostart runs self-heal. The config carries a `config_version`
-marker (currently 1, `CONFIG_VERSION` in `ui.py`); missing keys always take built-in defaults at
-startup, so the marker only gates future meaning-changes of existing keys.
+Runs on every daemon start (`--no-preflight` skips), before touching the device. What needs root is asked for in one
+question and one password dialog: the package with `pactl`/`parec` (pacman/apt-get/dnf/zypper detected, `libpulse` /
+`pulseaudio-utils`; a hint on SteamOS or unknown distros) and the udev rule `70-hercules-stream.rules`. Its number has to
+be below 73, because `73-seat-late.rules` is what acts on `TAG+="uaccess"`. The root helper and the rules are copied to a
+temp dir first, because root cannot read inside the AppImage's FUSE mount. After that it waits for access and asks for a
+replug if the rule alone does not take.
+
+"Not plugged in" neither blocks nor prompts: preflight returns `None` and the daemon idles in the tray until a device is
+hotplugged (`stream200.run_daemon`). The config is created from `config.example.toml` without a question; later defaults
+replace it only while it is unedited, tracked by the hash in `config.toml.default`.
+
+Shortcuts of the buttons need `/dev/uinput`. `firstrun.allow_keys()` installs `70-hercules-stream-keys.rules`, only when the
+user presses **Allow…** in the field for the shortcut: every program of the user may press keys then.
+
+Dialogs are kdialog or zenity, console prompts on a TTY, and without either it creates the config, prints what is
+missing and exits. The config carries a `config_version` marker (currently 1, `CONFIG_VERSION` in `ui.py`); missing keys
+always take built-in defaults at startup, so the marker only gates future meaning-changes of existing keys.
 
 ## Single instance
 
@@ -90,7 +94,7 @@ silently if dbus-next or the session bus is missing — daemon runs fine trayles
 (`src/configui.py`, below); the menu shows version, **Configure…** (the editor) and **Edit
 config file** (raw `xdg-open`, also the fallback when Tk/PIL are unavailable), a **Start at
 login** checkbox (XDG autostart entry `~/.config/autostart/hercules-stream.desktop`, off
-until ticked; an existing entry is rewritten each start so Exec tracks AppImage vs `start.sh`), a **Check for updates automatically** checkmark and a **Check for updates…**
+until ticked here, in the settings or in the start message; an existing entry is rewritten each start so Exec tracks AppImage vs `start.sh`), a **Check for updates automatically** checkmark and a **Check for updates…**
 item (both AppImage runs only — the checkmark toggles `[ui] check_updates`; the item
 opens the update window, see "Auto-update" above), **Restart** (relaunch the daemon to apply config edits — spawns a detached
 relauncher that waits for the current daemon to exit and release the single-instance flock, then

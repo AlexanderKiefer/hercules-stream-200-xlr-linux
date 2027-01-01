@@ -39,6 +39,7 @@ class Server(threading.Thread):
         self.q = queue.Queue()                   # lists from the window, see _Daemon.remote
         self.state = None                        # dict: page, vol, muted, red, all, mix, head
         self.wanted = False                      # is a window connected?
+        self.page = None                         # [page, number of pages], for windows that only follow it
         self.pages = ()                          # more pages than the one on the device, ["show", [0, 2]]
         self.end = threading.Event()
         self.sock = None
@@ -74,6 +75,9 @@ class Server(threading.Thread):
                     if isinstance(msg[1], list):
                         self.pages = tuple(p for p in msg[1][:16] if type(p) is int and p >= 0)
                     continue
+                if msg[0] == "follow":           # the settings: no levels, only {"page", "pages"}
+                    client["told"] = None, 0
+                    continue
                 if msg[0] == "button" and len(msg) > 2:
                     key = str(msg[1]), msg[3] if len(msg) > 3 and type(msg[3]) is int else None
                     (client["held"].add if msg[2] == "press" else client["held"].discard)(key)
@@ -105,7 +109,16 @@ class Server(threading.Thread):
                         clients[conn] = {"rest": b"", "held": set(), "since": time.monotonic()}
                     elif not self._read(s, clients[s]):
                         gone.append(s)
-                here = [c for c in clients if time.monotonic() - clients[c]["since"] > STAYS]
+                for c, v in clients.items():
+                    if "told" in v and self.page and (v["told"][0] != self.page or time.monotonic() - v["told"][1] > 1):
+                        v["told"] = list(self.page), time.monotonic()
+                        try:
+                            c.send(json.dumps(dict(zip(("page", "pages"), self.page))).encode() + b"\n")
+                        except BlockingIOError:
+                            pass
+                        except OSError:
+                            gone.append(c)
+                here = [c for c in clients if "told" not in clients[c] and time.monotonic() - clients[c]["since"] > STAYS]
                 self.wanted = bool(here)
                 if self.wanted and meter is None:
                     meter = self.meter()
@@ -124,7 +137,7 @@ class Server(threading.Thread):
                     for name, page in clients.pop(c)["held"]:      # closed with a button held down
                         self.q.put(["button", name, "release"] + ([] if page is None else [page]))
                     c.close()
-                if meter and not clients:
+                if meter and all("told" in v for v in clients.values()):
                     self.pages = ()
                     meter.stop()
                     meter = None
@@ -237,8 +250,17 @@ def selftest():
             c.send("page", 3)
             c.close()
             ok = ok and s.q.get(timeout=3) == ["page", 3]
+            f = Client()                         # the settings follow the page: nothing is measured either
+            f.poll()
+            f.send("follow", 1)
+            s.page = [0, 2]
+            ok = ok and until(f.poll) == {"page": 0, "pages": 2}
+            s.page = [1, 2]
+            ok = ok and until(f.poll) == {"page": 1, "pages": 2}
+            f.send("page", 0)
+            ok = ok and s.q.get(timeout=3) == ["page", 0]
             time.sleep(STAYS * 2)
-            ok = ok and not log
+            ok = ok and not log and not s.wanted
             c = Client()
             m = until(c.poll)
             ok = ok and m and m["page"] == 1 and m["bars"] == [[100, 0], [67], None, [100, 0]] and c.connected
@@ -249,7 +271,7 @@ def selftest():
             ok = ok and s.q.get(timeout=3) == ["button", "act1", "press"]
             c.send("button", "act2", "press", 2)
             ok = ok and s.q.get(timeout=3) == ["button", "act2", "press", 2]
-            c.close()                            # with the buttons held: they are let go
+            c.close()                            # with the buttons held: they are let go; the other one stays
             ok = ok and sorted((s.q.get(timeout=3) for _ in range(2)), key=str) == [
                 ["button", "act1", "release"], ["button", "act2", "release", 2]]
             ok = ok and until(lambda: log == ["start", "stop"] and not s.wanted)
@@ -259,6 +281,8 @@ def selftest():
                 c.send("obs", i)
                 c.close()
                 ok = ok and s.q.get(timeout=3) == ["obs", i]
+            ok = ok and until(f.poll) == {"page": 1, "pages": 2}
+            f.close()
             s.stop()
             s.join(3)
             ok = ok and not os.path.exists(path()) and Client().poll() is None

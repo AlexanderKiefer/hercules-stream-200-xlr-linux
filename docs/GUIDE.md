@@ -98,7 +98,8 @@ Under **Settings**, row **Backup**:
 The sign-in to OBS, Discord and Twitch is never in the file, connect them again on a new PC. Volumes are not in it either. If a
 file starts something on your PC, the software shows you what before. With files from others, choose **No** when in doubt.
 
-The software starts at login only if you switch that on under **Settings** or in the tray menu.
+Whether the software starts at login and looks for updates is chosen in the window at the first start, under **Settings** or in
+the tray menu.
 
 ## Button actions
 
@@ -109,7 +110,7 @@ The software starts at login only if you switch that on under **Settings** or in
 | Volume / Set levels | one source louder, quieter or fixed / several tracks at once |
 | Media, Sound | play / pause, change the track, play a sound file |
 | Website, File, Program, Command | open or start |
-| Shortcut | presses keys like a keyboard (needs access to `/dev/uinput`, SteamOS has it) |
+| Shortcut | presses keys like a keyboard (on some systems press **Allow…** once first) |
 | Page, Profile | change |
 | Discord | microphone, sound, voice channel and more, see [Discord](#discord-on-buttons-and-knobs) |
 | OBS | scenes, recording, stream, sources, filters and more, see [OBS](#obs-on-buttons-and-knobs) |
@@ -136,7 +137,7 @@ There is no level for Optical. A second click on the padlock brings the settings
 
 **Keep the page:** with the pin at the bottom left the device stays on its page when you choose another one in the window.
 Knobs and buttons in the window then belong to the page shown there. The page on the device is outlined at the top. A
-second click releases it.
+second click releases it, and so does the page button of the device.
 
 **Compact:** the symbol beside the padlock changes the view: large, lying bar, upright bar. In the bar the ring of a knob is
 its volume, the two halves inside are the levels (left Creator, right Audience). Names appear when you point at something.
@@ -299,6 +300,8 @@ deletes it there. Messages and announcements are in the profile, they are left o
 |---|---|
 | `Hercules_System` is missing | Select the "Multichannel" or "Pro Audio" profile for the Hercules in the sound settings, restart the software |
 | No sound from a program | Set its output to "Default" or `Hercules_System`, check level and mute |
+| Browser, Spotify or video player are quiet or silent although their knob is up | Turn up the **System** knob on page 1. Their sound runs through it, both knobs work together. For full volume both have to be up, and the headphone dial too |
+| Ubuntu: a double-click on the downloaded file does nothing | Leave it in **Downloads**, right-click → **Properties** → switch on **Executable as Program**, then double-click it there. On the desktop the double-click does not work |
 | Others hear your games or themselves | Select **Hercules_XLR_Pure** as microphone instead of "Multichannel" |
 | Still nobody hears you, the XLR bar stays empty in streamer mode | Open `alsamixer`, choose the Hercules with F6, press F4 and switch on every muted capture channel (space or M) |
 | The Twitch buttons are grey | Clip and marker only work while you are live. Else look under **Plugins → Twitch**: if the permission has ended, press **Connect** once |
@@ -312,6 +315,6 @@ If that does not help, start the software with `--debug` and report the problem 
 ## Not tested yet
 
 - Twitch: clip, marker, viewers and ad during a real stream, shield mode (only checked against a copy)
-- Distributions other than SteamOS
+- Distributions other than SteamOS, Ubuntu 26.04 and Linux Mint 27, and shortcuts on Ubuntu
 - Line in, optical, music and aux on a knob
 - The input **Hercules_Audience** in OBS (checked on the device with a test tone)

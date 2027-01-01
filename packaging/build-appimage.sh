@@ -101,7 +101,7 @@ rm -f "$PAY/src/build_overrides.toml"   # never ship a dev-local override; --set
 sed -i "s/^VERSION = .*/VERSION = \"$VERSION\"/" "$PAY/src/ui.py"   # tray/help version
 cp -r "$ROOT/fonts" "$ROOT/themes" "$ROOT/backgrounds" "$ROOT/languages" "$PAY/"
 rm -f "$PAY/backgrounds/make.py"
-cp "$ROOT/config.example.toml" "$ROOT/99-hercules-stream.rules" "$PAY/"
+cp "$ROOT/config.example.toml" "$ROOT"/70-hercules-stream*.rules "$PAY/"
 [ -f "$ROOT/LICENSE" ] && cp "$ROOT/LICENSE" "$PAY/"
 # icons: pre-render the SVG set to 32x32 PNG (drops the runtime rsvg-convert dependency;
 # the icon stem index resolves either extension, so configs keep using bare names)
@@ -213,6 +213,12 @@ exec "\$HERE/$PYREL" "\$HERE/opt/hercules-stream/src/ui.py" "\$@"
 EOF
 chmod +x "$APPDIR/AppRun"
 
+# 6b) byte code: nothing can be written next to the sources later, so every window would compile them again,
+#     0.6 s on a slow PC. Unchecked, because the times of the files change with the image.
+"$PY" -m compileall -q -f -j 0 --invalidation-mode unchecked-hash "$PAY/src"
+"$PY" -m compileall -q -f -j 0 --invalidation-mode unchecked-hash -x '/(tests?|idlelib|lib2to3|ensurepip|pip)/' \
+    "$APPDIR/opt/python3.12/lib/python3.12" || true        # some packages ship files that are meant to be broken
+
 # 7) desktop entry + icon (appimagetool wants exactly one .desktop + icon at the root)
 rm -f "$APPDIR"/*.desktop "$APPDIR"/.DirIcon "$APPDIR"/python*.png "$APPDIR"/python*.svg
 rm -rf "$APPDIR/usr/share/applications" "$APPDIR/usr/share/metainfo"
@@ -246,5 +252,5 @@ rm -f "$OUT" "$OUT.zsync"     # unlink first: overwriting a RUNNING AppImage fai
 echo ""
 echo ">> built $OUT"
 echo ">> first run on a new machine: install the udev rule once —"
-echo "     sudo cp $(basename "$ROOT")/99-hercules-stream.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger"
+echo "     sudo cp $(basename "$ROOT")/70-hercules-stream.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger"
 echo "   config lives at ~/.config/hercules-stream/config.toml (start once for the hint), logs at ~/.local/state/hercules-stream/"

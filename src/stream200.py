@@ -465,7 +465,7 @@ class Transport:
                     "no access to the Stream 200 XLR vendor interface (permissions).\n"
                     "  install the udev rule and replug:\n"
                     "    sudo cp %s /etc/udev/rules.d/ && sudo udevadm control --reload-rules"
-                    " && sudo udevadm trigger" % os.path.join(ROOT, "99-hercules-stream.rules"))
+                    " && sudo udevadm trigger" % os.path.join(ROOT, "70-hercules-stream.rules"))
             raise SystemExit("IF%d busy — another process holds it." % IFACE)
         # IF3 endpoints 0x01/0x81 exist only on alternate setting 1.
         try:
@@ -1083,12 +1083,14 @@ class _LautstaerkeHalter(_th.Thread):
         except Exception:
             pass
 
-    def _lernen(self, res):
-        _, match, pct, muted = res
+    def _lernen(self, res, items):
+        match, pct, muted = res[1:4]
         if match in ("default", "master") or audio.mic_match(match) is not None:
             return                      # Geraete (Master/Mikrofon) behalten ihren Wert selbst
-        if not audio.match_inputs(match):
-            return                      # kein Strom vorhanden -> der gemeldete Wert ist bedeutungslos
+        if not audio.match_inputs(match, items):
+            if len(res) > 4:            # turned while the program plays nothing: for its next stream
+                self.ziel[match] = (max(0, min(100, int(pct))), self.ziel.get(match, (0, None))[1])
+            return                      # else the reported value means nothing
         self.ziel[match] = (max(0, min(100, int(pct))), bool(muted))
 
     def anwenden(self):
@@ -1103,7 +1105,7 @@ class _LautstaerkeHalter(_th.Thread):
                 if si.get("vol") is None or int(si["vol"]) != pct:
                     audio._pactl("set-sink-input-volume", str(si["index"]), "%d%%" % pct)
                     n += 1
-                if bool(si.get("mute")) != muted:
+                if muted is not None and bool(si.get("mute")) != muted:      # None = nobody has muted it here
                     audio._pactl("set-sink-input-mute", str(si["index"]), "1" if muted else "0")
                     n += 1
         return n
@@ -1131,12 +1133,16 @@ class _LautstaerkeHalter(_th.Thread):
             hat = self.neu.wait(1.0)
             self.neu.clear()
             try:
+                last = {}                        # a turned knob reports often, its last value counts
                 while True:
                     try:
                         res = self.q.get_nowait()
                     except _qu.Empty:
                         break
-                    self._lernen(res)
+                    last[res[1]] = res
+                items = audio.sink_inputs() if last else []
+                for res in last.values():
+                    self._lernen(res, items)
                 if hat:
                     time.sleep(0.03)    # dem neuen Strom Zeit geben, vollstaendig zu erscheinen
                     self.anwenden()
@@ -1257,11 +1263,27 @@ class _StummWaechter(_th.Thread):
         self.pages, self.more = (), {}      # further pages of a window -> (lanes, buttons, marks)
         self.marks = [None] * N_LANES       # volume 0..100 of the lanes the device does not mix
         self.mikro = None
+        self.z, self.want = {}, (None, (), {})           # what was read last, and for which page, pages, lanes
+        self.said, self.lock = {}, _th.Lock()            # match -> (when, state) from the AudioWorker
         self.neu = _th.Event()
         self.ende = _th.Event()
         self.proc = None
 
+    def told(self, match, pct, muted):
+        """The AudioWorker has just set or read this lane: show it now. Reading everything again takes up to
+        half a second on a slow PC; it follows and has the last word."""
+        with self.lock:
+            if match not in self.z:
+                return
+            state = dict(self.z[match] or {}, pct=pct, muted=muted)
+            self.said[match] = (time.monotonic(), state)
+            self.z[match] = state
+            if self.stand:                       # None: the page is being assigned again
+                self._show()
+        self.neu.set()
+
     def lesen(self):
+        start = time.monotonic()
         page, more = self.dmn.page, self.pages
         want = {p: self.dmn._lanes(p) + [
             b[5:] if b[:5] in ("mute:", "hold:") and b[5:] != "all" and not device_bits(b[5:]) else ""
@@ -1270,6 +1292,15 @@ class _StummWaechter(_th.Thread):
         snap = audio.audio_snapshot() if any(not is_hw(m) and not is_plugin(m) for m in every) else None
         z = {m: hw_state(m) if is_hw(m) else (p.lane(m) if (p := self.dmn._plugin(m)) else None) if is_plugin(m)
              else audio.lane_state(m, snap) for m in every}
+        self.mikro = hw_state("hw:mic")["muted"]
+        with self.lock:
+            self.said = {m: s for m, s in self.said.items() if s[0] >= start}    # newer than this reading
+            z.update((m, s[1]) for m, s in self.said.items() if m in z)
+            self.z, self.want = z, (page, more, want)
+            self._show()
+
+    def _show(self):
+        z, (page, more, want) = self.z, self.want
 
         def of(lanes):
             muted = tuple(bool((z.get(m) or {}).get("muted")) for m in lanes)
@@ -1277,7 +1308,6 @@ class _StummWaechter(_th.Thread):
                 None if not m or is_hw(m) else max(0, min(100, int((z.get(m) or {}).get("pct") or 0)))
                 for m in lanes[:N_LANES]]
         lanes, buttons, marks = of(want[page])
-        self.mikro = hw_state("hw:mic")["muted"]
         self.marks = marks
         self.stand = (page, lanes, buttons)
         self.more = {p: of(want[p]) for p in more}
@@ -1599,6 +1629,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
     dial_step = float(s200.get("dial_step", DIAL_STEP_DEFAULT))   # f32 units/step (calibrate HW)
     poll_hz = float(s200.get("poll_hz", 50))
     period = 1.0 / max(1.0, poll_hz)
+    sys.setswitchinterval(.0005)                # a page is 50 USB transfers, and each of them waits for its turn
 
     pid = tr.pid
     import xlr_source as _xlr_source
@@ -1731,6 +1762,7 @@ def _session(cfg, tr, dbg, panel=None, live=None):
             if link.pages != _stumm.pages:
                 _stumm.pages = link.pages
                 _stumm.neu.set()
+            link.page = [dmn.page, len(dmn.pages)]
             if link.wanted and n_telem and dmn.levels and st and st[0] == shown == dmn.page:
                 link.state = {
                     "more": {p: dmn.shown(p, *m) for p, m in _stumm.more.items() if p < len(dmn.pages)},
@@ -1774,6 +1806,8 @@ def _session(cfg, tr, dbg, panel=None, live=None):
                 try:
                     _res = worker.results.get_nowait()
                     _halter.merken(_res)
+                    if _res[0] == "lane":
+                        _stumm.told(*_res[1:4])
                 except Exception:
                     break
             now = time.monotonic()
@@ -1954,6 +1988,38 @@ def selftest(_args=None):
                                     "volume": lambda s, m, n, rel: setattr(s, "at", s.at + n)})()
         pd.handle(("dial", "dial1", 7))          # the mark follows at once, not with the next reading
         silent = silent and pd.marks(0, [50, 30, 9, None]) == [57, 30, 0, None]
+        wd = _Daemon({"pages": [{"lanes": ["browser", "", "", ""], "buttons": ["mute:browser", "none", "none", "none"]}]},
+                     _W(), False)
+        watch, real, real_hw = _StummWaechter(wd, None), audio.audio_snapshot, globals()["hw_state"]
+        snap = {"sink_inputs": [{"index": 1, "app": "Firefox", "binary": "", "media": "", "mute": False, "vol": 40,
+                                 "corked": False, "client": None}]}
+        try:
+            globals()["hw_state"] = lambda m: {"pct": 0, "muted": False}
+            audio.audio_snapshot = lambda: snap
+            watch.lesen()
+            first = watch.marks[0]
+            watch.told("browser", 45, True)      # what the worker has set shows at once
+            told = (watch.marks[0], watch.stand[1][0], watch.stand[2][0])
+
+            def late():                          # a reading that began before the worker's change is old
+                watch.told("browser", 50, False)
+                return snap
+            audio.audio_snapshot = late
+            watch.lesen()
+            old = watch.marks[0]
+            audio.audio_snapshot = lambda: snap
+            time.sleep(.02)
+            watch.lesen()                        # the next one has the last word
+            watch.told("spotify", 9, False)      # not on this page
+            watched = (first, told, old, watch.marks[0]) == (40, (45, True, True), 50, 40)
+            watch.stand = None                   # being assigned again: must not come back by itself
+            watch.told("browser", 45, False)
+            watched = watched and watch.stand is None
+        finally:
+            audio.audio_snapshot = real
+            globals()["hw_state"] = real_hw
+        print("  knob of a program shows at once: %s" % ("OK" if watched else "FAIL"))
+        ok = ok and watched
         lf = bytearray(TELEM_LEN)
         struct.pack_into("<2f", lf, CREATOR_OFF, 0.0, 4300.0)
         struct.pack_into("<2f", lf, AUDIENCE_OFF, 10000.0, 9800.0)

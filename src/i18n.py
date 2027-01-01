@@ -1,7 +1,7 @@
 """Language of the visible texts: English in the code, other languages from the tables below.
 
 The choice is one word in the file `language` next to config.toml, so it is the same for all
-profiles. Without the file it is English. Log lines and command output for developers stay English.
+profiles. Without the file it is the one of the system. Log lines and command output for developers stay English.
 """
 import ast
 import os
@@ -33,8 +33,21 @@ def language():
         except (OSError, UnicodeDecodeError):
             _lang = ""
         if _lang not in LANGUAGES:
-            _lang = "en"
+            _lang = of_system()
     return _lang
+
+
+def of_system(env=os.environ):
+    """Nothing chosen yet: the language of the desktop, English if there is no translation."""
+    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        for word in env.get(name, "").split(":") if name == "LANGUAGE" else [env.get(name, "")]:
+            word = re.split(r"[.@]", word)[0]
+            for code in (word, word.partition("_")[0], {"pt": "pt_BR"}.get(word.partition("_")[0])):
+                if code in LANGUAGES:
+                    return code
+        if env.get(name) and name != "LANGUAGE":       # the first one that is set counts
+            break
+    return "en"
 
 
 def set_language(code):
@@ -187,7 +200,7 @@ DE = {
         "Ins Feld klicken und das Kürzel drücken. Die Taste am Gerät drückt dann genau diese Tasten. Kürzel, die "
         "der Desktop selbst belegt, etwa Super+D, kommen hier eventuell nicht an.",
     "Click here and press the keys": "Hier klicken, dann drücken",
-    "No access to %s": "Kein Zugriff auf %s", "Plugins": "Plugins", "Settings": "Einstellungen",
+    "Plugins": "Plugins", "Settings": "Einstellungen",
     "Scenes, recording and stream": "Szenen, Aufnahme und Stream", "Mute and deafen": "Mikrofon und Ton stumm",
     "planned": "geplant",
     "Which page?": "Welche Seite?", "Which profile?": "Welches Profil?", "Which command?": "Welcher Befehl?",
@@ -262,32 +275,31 @@ DE = {
         "Dieses Programm ändert diese Einstellungen nicht selbst.",
     "Do not show this again": "Beim nächsten Start nicht mehr anzeigen",
     "Open the quick guide": "Kurzanleitung öffnen",
-    "Missing audio tools": "Audio-Werkzeuge fehlen", "Setup error": "Fehler bei der Einrichtung",
-    "Authorization": "Berechtigung", "Create config?": "Einstellungen anlegen?",
-    "Device permissions": "Zugriff auf das Gerät", "No device access": "Kein Zugriff auf das Gerät",
+    "Setup": "Einrichtung",
+    "This is still needed before the first start:\n\n%s\n\nSet it up now? You will be asked for your password once.":
+        "Vor dem ersten Start fehlt noch:\n\n%s\n\nJetzt einrichten? Dein Passwort wird einmal abgefragt.",
+    "Permission to use the %s": "Die Erlaubnis, das %s zu benutzen",
+    "A small extra package for the sound (%s)": "Ein kleines Zusatzpaket für den Ton (%s)",
+    "Without this the software cannot work. Start it again when you want to set it up.":
+        "Ohne das kann die Software nicht arbeiten. Starte sie einfach noch einmal, wenn du es einrichten möchtest.",
+    "The sound needs one more package. Please install it, then start the software again:\n\n%s":
+        "Für den Ton fehlt noch ein Paket. Bitte installiere es und starte die Software dann noch einmal:\n\n%s",
+    "Almost done. Please unplug the %s, plug it in again and then choose Yes.":
+        "Fast fertig. Bitte zieh das %s ab, steck es wieder an und wähle dann Ja.",
+    "The device keeps its page while you turn pages here":
+        "Gerät bleibt beim Blättern im Fenster auf seiner Seite",
+    "Linux does not let this software press keys yet.":
+        "Linux erlaubt dieser Software noch nicht, Tasten zu drücken.",
+    "Allow…": "Erlauben…",
+    "Asks for your password once. Other programs you start may then press keys, too.":
+        "Fragt einmal nach deinem Passwort. Andere Programme, die du startest, dürfen dann ebenfalls Tasten drücken.",
+    "Setup error": "Fehler bei der Einrichtung",
+    "Authorization": "Berechtigung",
     "Authorization was cancelled — nothing was changed.": "Abgebrochen – es wurde nichts geändert.",
-    "%s not found.\n%s, then start again.": "%s nicht gefunden.\n%s, danach neu starten.",
     "pkexec (polkit) not found — run manually:\n%s":
         "pkexec (polkit) nicht gefunden – bitte von Hand ausführen:\n%s",
     "Failed (exit %d) — run manually:\n%s":
         "Fehlgeschlagen (Code %d) – bitte von Hand ausführen:\n%s",
-    "udev rule %s not found in %s": "udev-Regel %s nicht gefunden in %s",
-    "%s not found — the daemon needs the PipeWire/Pulse client tools.\n\nInstall package '%s' now "
-    "via %s? (asks for the administrator password)":
-        "%s nicht gefunden – die Software braucht die PipeWire/Pulse-Werkzeuge.\n\nPaket '%s' jetzt "
-        "mit %s installieren? (fragt nach dem Administrator-Passwort)",
-    "No config found at\n%s\n\nCreate it from the bundled default (Main page: microphone, system, "
-    "Discord, game)?":
-        "Keine Einstellungen gefunden in\n%s\n\nAus der Vorlage anlegen (Mikrofon, System, Discord, "
-        "Spiel)?",
-    "The %s was found, but this user may not access it yet.\n\nInstall the udev permission rule "
-    "now? (asks for the administrator password once)":
-        "%s gefunden, aber dieser Benutzer darf noch nicht darauf zugreifen.\n\nudev-Regel jetzt "
-        "installieren? (fragt einmal nach dem Administrator-Passwort)",
-    "The udev rule is installed but the %s is not accessible yet.\nUnplug and replug it, then "
-    "choose Yes to retry.":
-        "Die udev-Regel ist installiert, aber %s ist noch nicht erreichbar.\nBitte aus- und wieder "
-        "einstecken, dann Ja wählen.",
     # tray
     "%s — version %s": "%s – Version %s", "Configure…": "Einstellungen…",
     "Edit config file: %s": "Datei bearbeiten: %s", "Start at login": "Beim Anmelden starten",
@@ -347,7 +359,6 @@ DE = {
     "Always keep this window in front": "Dieses Fenster immer im Vordergrund",
     # compact view of the streamer mode
     "Mute everything": "Alles stummschalten",
-    "Keep the page on the device": "Seite am Gerät festhalten",
     "Change pages on the device again": "Seite am Gerät wieder mitwechseln",
     "Other view: large, lying, upright": "Andere Ansicht: groß, liegend, stehend",
     "Compact view:": "Kompakte Ansicht:",
@@ -594,6 +605,10 @@ def selftest():
             bad += ["%s: unknown %r" % (code, k) for k in words if k not in DE]
             bad += ["%s: placeholders: %r" % (code, k) for k, v in words.items()
                     if fields.findall(k) != fields.findall(v)]
+    bad += ["system: %r" % (env,) for env, code in (
+        ({}, "en"), ({"LANG": "C.UTF-8"}, "en"), ({"LANG": "de_AT.UTF-8"}, "de"), ({"LANG": "pt_PT.UTF-8"}, "pt_BR"),
+        ({"LANG": "de_DE.UTF-8", "LC_MESSAGES": "en_US.UTF-8"}, "en"), ({"LANG": "nl_NL.UTF-8"}, "en"),
+        ({"LANG": "en_GB.UTF-8", "LANGUAGE": "nl:fr:en"}, "fr")) if of_system(env) != code]
     for b in bad:
         print("  i18n " + b)
     print("  i18n: %d texts in %d languages: %s" % (len(DE), len(LANGUAGES), "OK" if not bad else "FAIL"))

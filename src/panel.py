@@ -6,8 +6,10 @@ colours. Control frames are verbatim constants from a capture of the Windows app
 formats are decoded (docs/STREAM200.md). Everything is rendered up front, sending a page takes a
 few milliseconds.
 """
+import collections
 import os
 import struct
+import time
 
 import paths
 import render
@@ -165,6 +167,7 @@ class Panel:
     def __init__(self, cfg, log=lambda *a: None):
         self.log = log
         self.ok = True
+        self.waits = collections.deque(maxlen=200)       # seconds of the last transfers
         self.ui = cfg.get("ui") or {}
         self.rend = render.Renderer()
         im = background_image(self.rend, self.ui.get("background"))
@@ -207,8 +210,10 @@ class Panel:
 
     def _send(self, tr, frames):
         for f in frames:
+            start = time.monotonic()
             tr.write(f)
             a = tr.read_in(512)
+            self.waits.append(time.monotonic() - start)
             if not a or len(a) < 8 or a[5] != f[5] | 0x80 or a[6] != f[6]:
                 raise PanelError("op%02x seq%d not acknowledged" % (f[5], f[6]))
 
@@ -249,9 +254,12 @@ class Panel:
 
     def _show(self, tr, page, seq):
         elements, bars, *_ = self.pages[page]
+        start = time.monotonic()
+        self.waits.clear()
         seq = self._elements(tr, elements, seq)
         seq = self._bars(tr, [b[0] for b in bars], seq)
-        self.log("PANEL page %d sent", page)
+        self.log("PANEL page %d sent in %.0f ms, %d transfers %.0f ms, slowest %.0f ms", page,
+                 (time.monotonic() - start) * 1000, len(self.waits), sum(self.waits) * 1000, max(self.waits) * 1000)
         return seq
 
     def _bars(self, tr, frames, seq):

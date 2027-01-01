@@ -8,7 +8,7 @@
 
 [![Release](https://img.shields.io/github/v/release/AlexanderKiefer/hercules-stream-200-xlr-linux?label=version&color=8b5cf6)](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/releases/latest)
 [![CI](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/actions/workflows/ci.yml)
-![Tested on SteamOS](https://img.shields.io/badge/tested%20on-SteamOS-1a9fff)
+![Tested on SteamOS, Ubuntu and Linux Mint](https://img.shields.io/badge/tested%20on-SteamOS%20%7C%20Ubuntu%20%7C%20Mint-1a9fff)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 [**Download**](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/releases/latest) · [Quick guide](docs/GUIDE.md) · [Kurzanleitung (Deutsch)](docs/ANLEITUNG.md)
@@ -105,8 +105,8 @@ viewers and ads are new and have not been tried in a real stream yet: [reports a
    Hercules_XLR_Pure as microphone in Discord too. The *Multichannel* input that Linux may choose by itself
    carries the stream mix, not only the microphone.
 
-The first start offers to install what is missing: `pactl`/`parec`, a config file and the udev rule
-that lets your user access the device. On SteamOS the rule needs a password for `sudo` and can be
+The first start asks once for what is missing: the permission to use the device (a udev rule) and, on some systems, a
+small package for the sound (`pactl`/`parec`). On SteamOS the rule needs a password for `sudo` and can be
 lost with a large system update; start the program again to reinstall it.
 
 <details>
@@ -141,7 +141,7 @@ You can change all of them. Everything in the config file is described in [Confi
 
 ## Good to know
 
-- Tested on SteamOS only. Other distributions with PipeWire should work, reports are welcome.
+- Tested on SteamOS, Ubuntu 26.04 and Linux Mint 27. Other distributions with PipeWire should work, reports are welcome.
 - The brightness of the display is set with the button on the back of the device, not by the software.
 - **Problems?** Start with `--debug` and add the newest log from `~/.local/state/hercules-stream/` (source checkout:
   `logs/`) to your [issue](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).
