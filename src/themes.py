@@ -233,7 +233,6 @@ def contrast(a, b):
 def selftest():
     """The supplied themes load, their texts are readable and their background exists."""
     import panel
-    from i18n import DE
     bad, found = [], {}
     pictures = panel.backgrounds()
     folder = folders()[0]
@@ -243,8 +242,6 @@ def selftest():
                 th = found[f] = Theme(f[:-5], _toml.load(fh))
             if th.background not in pictures:
                 bad.append("%s: background %r" % (f, th.background))
-            if th.name not in DE:
-                bad.append("%s: name not translated" % f)
             for k in ("text", "muted", "ok", "bad", "warn", "link"):
                 if contrast(getattr(th, k), th.panel) < 4.5:
                     bad.append("%s: %s on panel %.1f:1" % (f, k, contrast(getattr(th, k), th.panel)))

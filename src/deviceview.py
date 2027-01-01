@@ -184,12 +184,12 @@ def group(p, x, y, ink, ground):
     _person(p, x, y, 1.1, ink, ground)
 
 
-def padlock(p, x, y, ink, shift=0):
-    """shift = open: the shackle is beside the body"""
-    p.arc(x + shift, y - 4, 5.5, 180, 0, ink, 2.2)
-    p.line([(x - 5.5 + shift, y - 4), (x - 5.5 + shift, y)], ink, 2.2)
-    if not shift:
-        p.line([(x + 5.5, y - 4), (x + 5.5, y)], ink, 2.2)
+def padlock(p, x, y, ink, lift=0):
+    """lift = open: the shackle is higher, its right end free"""
+    top = y - 4 - lift
+    p.arc(x, top, 5.5, 180, 0, ink, 2.2)
+    p.line([(x - 5.5, top), (x - 5.5, y)], ink, 2.2)
+    p.line([(x + 5.5, top), (x + 5.5, top + (1.5 if lift else 4))], ink, 2.2)
     p.box((x - 8, y - 1, x + 8, y + 11), 3, ink)
 
 
@@ -672,11 +672,11 @@ class DeviceView(tk.Canvas):
         im.paste(display, DISPLAY)
         if place and place[0] != "side":
             c, d = place[1], ImageDraw.Draw(im)
-            y0, y1 = (3, SPLIT - 3) if place[0] == "knob" else (SPLIT + 1, 269)
-            box = [DISPLAY[0] + c * 120 + 2, DISPLAY[1] + y0, DISPLAY[0] + c * 120 + 117, DISPLAY[1] + y1]
+            y0, y1 = (3, SPLIT - 3) if place[0] == "knob" else (SPLIT + 1, 265)
+            box = [DISPLAY[0] + c * 120 + 2, DISPLAY[1] + y0, DISPLAY[0] + c * 120 + 118, DISPLAY[1] + y1]
             d.rounded_rectangle(box, th.radius, outline=th.accent, width=2)
         p = _Pen(th, (32, 32), th.device)
-        padlock(p, 16, 16, th.accent if self.locked else "#d8d8e0", 0 if self.locked else 6)
+        padlock(p, 16, 16, th.accent if self.locked else "#d8d8e0", 0 if self.locked else 4)
         im.paste(p.done(), (LOCK[0] - 16, LOCK[1] - 16))
         if self.locked:
             p = _Pen(th, (32, 32), th.device)
@@ -751,7 +751,7 @@ class Picker(tk.Canvas):
             else:
                 self.create_image(x, y, anchor="nw", image=look)
             if names:
-                self.create_text(x + cell[0] // 2, y + cell[1] + 9, text=T(value.capitalize()), font=th.font(8),
+                self.create_text(x + cell[0] // 2, y + cell[1] + 9, text=value.capitalize(), font=th.font(8),
                                  fill=th.muted)
         self.bind("<Button-1>", self._click)
         _follow(self, var, self.mark)

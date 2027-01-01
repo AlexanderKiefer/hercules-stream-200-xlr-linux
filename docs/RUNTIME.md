@@ -63,7 +63,8 @@ builds have none.
 Runs on every daemon start (`--no-preflight` skips), before touching the device. What needs root is asked for in one
 question and one password dialog: the package with `pactl`/`parec` (pacman/apt-get/dnf/zypper detected, `libpulse` /
 `pulseaudio-utils`; a hint on SteamOS or unknown distros) and the udev rule `70-hercules-stream.rules`. Its number has to
-be below 73, because `73-seat-late.rules` is what acts on `TAG+="uaccess"`. The root helper and the rules are copied to a
+be below 73, because `73-seat-late.rules` is what acts on `TAG+="uaccess"`, and
+`GROUP="plugdev"` has lines of its own: systemd 262 skips a whole line with an unknown group. The root helper and the rules are copied to a
 temp dir first, because root cannot read inside the AppImage's FUSE mount. After that it waits for access and asks for a
 replug if the rule alone does not take.
 

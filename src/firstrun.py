@@ -257,6 +257,15 @@ def _installer():
     return None, None
 
 
+def _rule_ready():
+    """The rule is installed as it is now. An older one may be the reason for the missing access."""
+    try:
+        with open(RULE_DST, "rb") as a, open(os.path.join(ROOT, RULE_NAME), "rb") as b:
+            return a.read() == b.read()
+    except OSError:
+        return False
+
+
 def _stop(text, hint):
     """Ends the start: nothing works without it."""
     _info(T("Setup"), text, error=True)
@@ -277,7 +286,7 @@ def _check_rights():
         _stop(T("The sound needs one more package. Please install it, then start the software again:\n\n%s") % hint,
               "missing host tools: %s (package: %s)" % (", ".join(missing), hint))
     # with the package, the permission is set up for later, too: the device may not be plugged in yet
-    rules = [] if os.path.exists(RULE_DST) or usable else [RULE_NAME]
+    rules = [] if usable or _rule_ready() else [RULE_NAME]
     if cmd or rules:
         import devices
         name = (denied or devices.SUPPORTED[0]).name
@@ -292,13 +301,20 @@ def _check_rights():
             _stop(T("Without this the software cannot work. Start it again when you want to set it up."),
                   hint)
         usable = _wait_access(8) if denied else usable
+    tries = 0
     while not usable:
         usable, denied = _scan()
         if usable or denied is None:
             break
+        blocked = "device present but not accessible (rule %s is installed)" % RULE_DST
+        if tries == 2:
+            _stop(T("The %s still does not let the software in. "
+                    "Please restart the PC and start the software again. "
+                    "If that does not help, tell us on the project page.") % denied.name, blocked)
+        tries += 1
         if not _ask(T("Setup"), T("Almost done. Please unplug the %s, plug it in again and then choose Yes.")
                     % denied.name):
-            sys.exit("device present but not accessible — replug it (rule %s is installed)" % RULE_DST)
+            sys.exit(blocked)
         usable = _wait_access(5)
     return usable
 
@@ -432,7 +448,7 @@ def selftest():
     names = ("_scan", "_missing_tools", "_installer", "_ask", "_as_root", "_info", "_wait_access", "RULE_DST")
     saved = {n: me[n] for n in names}
 
-    def run(scans, missing=(), yes=True, root=True, rule=False, mgr=(["apt-get", "install", "-y", "p"], "p")):
+    def run(scans, missing=(), yes=True, root=True, rule="/nowhere/at/all", mgr=(["apt-get", "install", "-y", "p"], "p")):
         """-> (result, questions, [(rules, command)])"""
         scans, missing, asked, done = list(scans), list(missing), [], []
 
@@ -444,14 +460,14 @@ def selftest():
         me.update(_scan=lambda: scans.pop(0) if len(scans) > 1 else scans[0], _missing_tools=lambda: list(missing),
                   _installer=lambda: mgr, _ask=lambda t, x: asked.append(x) or yes, _as_root=as_root,
                   _info=lambda *a, **k: log.append(a), _wait_access=lambda s: scans[0][0],
-                  RULE_DST=__file__ if rule else "/nowhere/at/all")
+                  RULE_DST=rule)
         try:
             out = _check_rights()
         except SystemExit:
             out = "exit"
         return out, len(asked), done
     here, no, off = (dev, None), (None, dev), (None, None)
-    pkg = ["apt-get", "install", "-y", "p"]
+    pkg, rule = ["apt-get", "install", "-y", "p"], os.path.join(ROOT, RULE_NAME)
     try:
         bad = [n for n, (got, want) in {
             "all there": (run([here]), (dev, 0, [])),
@@ -463,7 +479,9 @@ def selftest():
             "declined": (run([no], yes=False), ("exit", 1, [])),
             "cancelled": (run([no], root=False), ("exit", 1, [([RULE_NAME], [])])),
             "unknown system": (run([here], ["pactl"], mgr=(None, None)), ("exit", 0, [])),
-            "replugged": (run([no, no, here], rule=True), (dev, 1, [])),
+            "replugged": (run([no, no, here], rule=rule), (dev, 1, [])),
+            "no endless questions": (run([no], rule=rule), ("exit", 2, [])),
+            "older rule": (run([no, here], rule=__file__), (dev, 1, [([RULE_NAME], [])])),
         }.items() if got != want]
     finally:
         me.update(saved)
@@ -491,6 +509,9 @@ def selftest():
                 bad.append("root half: %s %s %s" % (rc, os.listdir(etc), log))
     if RULE_NAME > "73-seat-late.rules" or KEYS_RULE > "73-seat-late.rules":
         bad.append("rule too late for uaccess")
+    with open(rule) as f:
+        if any("uaccess" in line and "GROUP" in line for line in f if line[0] != "#"):
+            bad.append("an unknown group would switch off uaccess")
     print("  setup: %s" % ("OK" if not bad else "FAIL " + ", ".join(bad)))
     return not bad
 

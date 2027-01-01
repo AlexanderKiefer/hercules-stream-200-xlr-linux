@@ -806,8 +806,8 @@ class ConfigUI:
 
     def _theme_box(self, parent):
         self.themes = themes.available()
-        box = ttk.Combobox(parent, values=[T(t.name) for t in self.themes.values()], state="readonly", width=11)
-        box.set(T(self.th.name))
+        box = ttk.Combobox(parent, values=[t.name for t in self.themes.values()], state="readonly", width=11)
+        box.set(self.th.name)
         box.bind("<<ComboboxSelected>>", lambda e: self.root.after_idle(self.set_theme, box.current()))
         return box
 
@@ -1606,11 +1606,14 @@ class ConfigUI:
 
     def choose_pages(self):
         """Which pages the compact view shows, none = the one on the device."""
-        m, b = tk.Menu(self.root, tearoff=0, borderwidth=1, activeborderwidth=0), self.pages_button
+        b = self.pages_button
+        m = tk.Menu(self.root, tearoff=0, borderwidth=1, activeborderwidth=0, selectcolor=self.th.text)
 
         def flip(p):
             pages = self.streamer["pages"]
-            self.streamer["pages"] = sorted(set(pages) ^ {p}) if p is not None else []
+            self.streamer["pages"] = pages = sorted(set(pages) ^ {p}) if p is not None else []
+            for q, on in zip([None, *range(len(self.page_vars))], self._ticks):
+                on.set(q in pages if q is not None else not pages)
             self._name_pages()
             self._keep_streamer()
         self._ticks = []                         # Tk does not keep them
@@ -1618,6 +1621,13 @@ class ConfigUI:
             on = tk.BooleanVar(value=p in self.streamer["pages"] if p is not None else not self.streamer["pages"])
             self._ticks.append(on)
             m.add_checkbutton(label=name, variable=on, command=lambda p=p: flip(p))
+
+        def stay(e):
+            """Tk closes a menu after every choice; here several pages are chosen one after the other."""
+            if 0 <= e.x < m.winfo_width() and 0 <= e.y < m.winfo_height():
+                m.invoke("@%d" % e.y)
+                return "break"
+        m.bind("<ButtonRelease-1>", stay)
         m.tk_popup(b.winfo_rootx(), b.winfo_rooty() + b.winfo_height() + 2)
 
     def _open_url(self, url):

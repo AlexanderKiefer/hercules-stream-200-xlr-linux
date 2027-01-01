@@ -190,6 +190,11 @@ def main():
             pass
         os.execv(sys.executable, [sys.executable] + (getattr(sys, "orig_argv", None)
                                                      or [sys.executable] + sys.argv)[1:])
+    # Everything is stopped and saved. At log-out the AppImage is unmounted at the same moment, and Python tidying up
+    # would then end in a bus error that the desktop reports as a crash.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(0)
 
 
 if __name__ == "__main__":

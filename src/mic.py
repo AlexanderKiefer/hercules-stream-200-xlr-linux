@@ -41,6 +41,8 @@ TEMPLATES = {
                         "eq": [[HIGH_PASS, 70, .8, 0], [PEAK, 4000, 1, 2]]},
     "Natural, dark": {"gate": [-66, 1, 100], "comp": [-10, 3, 1, 100, 5], "limit": [-6, 1, 140],
                       "eq": [[HIGH_PASS, 50, .8, 0], [LOW_SHELF, 180, .8, 2]]},
+    "fifine AM8T (30 cm)": {"gate": [-42, 1, 100], "comp": [-24, 4, 1, 100, 11], "limit": [-6, 1, 60],
+                            "eq": STANDARD["eq"]},
     "No effects": {"gate": [-100, 1, 1], "comp": [0, 1, 1, 100, 0], "limit": [0, 1, 60], "eq": []}}
 
 

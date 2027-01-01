@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Knobs for programs work while the program plays nothing. The volume is set as soon as it starts to.
 - **Start at login** and **Check for updates automatically** in the start message, ticked the first time. Nothing is
   searched before the message is closed.
+- Microphone: a template for the fifine AM8T at a distance of about 30 cm.
 - A button that gives the software the right to press keys, next to the field for a keyboard shortcut.
 
 ### Changed
@@ -25,13 +26,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are created without a question.
 - Without a chosen language the software uses the one of the system, if there is a translation.
 - The search for updates is on unless it was switched off.
+- Compact view: the list of pages stays open, so that several can be chosen one after the other,
+  and its ticks can be seen on dark designs.
+- Designs and backgrounds have the same names in every language.
+- The open padlock looks like one.
 - The page button of the device releases the pin of the streamer mode, and the window follows again.
 
 ### Fixed
+- The frame around a chosen button of the display has the same distance on all sides.
 - A page chosen in the window appears on the device at once instead of after half a second.
 - The windows open faster, and the settings no longer flash up empty while they are built.
 - The udev rule was numbered too high for systemd to grant access when the device is plugged in. It worked only where
   the user is in the group `plugdev`, or after logging in again. An old rule is replaced only if access is missing.
+- Fedora 45 and other systems with a new systemd ignored the udev rule, because they have no group `plugdev`. The setup
+  then asked again and again to plug the device in.
+- Fedora noted a crash of the software when the PC was switched off, although it had ended properly.
 - The download and desktop folder are recognised in every language, for example "Schreibtisch".
 - The field for a keyboard shortcut was missing on systems where the user may not write to `/dev/uinput`, for example
   Ubuntu.

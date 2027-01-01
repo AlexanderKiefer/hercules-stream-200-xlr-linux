@@ -298,6 +298,7 @@ deletes it there. Messages and announcements are in the profile, they are left o
 
 | Problem | Solution |
 |---|---|
+| KDE does not list `Hercules_System` in its volume menu | Click the speaker in the panel and turn on **Show virtual devices** in the menu **☰** at the top |
 | `Hercules_System` is missing | Select the "Multichannel" or "Pro Audio" profile for the Hercules in the sound settings, restart the software |
 | No sound from a program | Set its output to "Default" or `Hercules_System`, check level and mute |
 | Browser, Spotify or video player are quiet or silent although their knob is up | Turn up the **System** knob on page 1. Their sound runs through it, both knobs work together. For full volume both have to be up, and the headphone dial too |
@@ -315,6 +316,6 @@ If that does not help, start the software with `--debug` and report the problem 
 ## Not tested yet
 
 - Twitch: clip, marker, viewers and ad during a real stream, shield mode (only checked against a copy)
-- Distributions other than SteamOS, Ubuntu 26.04 and Linux Mint 27, and shortcuts on Ubuntu
+- Distributions other than SteamOS, Ubuntu 26.04, Linux Mint 27 and Fedora 45 (KDE), and shortcuts on Ubuntu
 - Line in, optical, music and aux on a knob
 - The input **Hercules_Audience** in OBS (checked on the device with a test tone)

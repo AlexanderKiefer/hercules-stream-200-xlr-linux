@@ -8,7 +8,7 @@
 
 [![Release](https://img.shields.io/github/v/release/AlexanderKiefer/hercules-stream-200-xlr-linux?label=version&color=8b5cf6)](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/releases/latest)
 [![CI](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/actions/workflows/ci.yml)
-![Tested on SteamOS, Ubuntu and Linux Mint](https://img.shields.io/badge/tested%20on-SteamOS%20%7C%20Ubuntu%20%7C%20Mint-1a9fff)
+![Tested on SteamOS, Ubuntu, Linux Mint and Fedora](https://img.shields.io/badge/tested%20on-SteamOS%20%7C%20Ubuntu%20%7C%20Mint%20%7C%20Fedora-1a9fff)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 [**Download**](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/releases/latest) · [Quick guide](docs/GUIDE.md) · [Kurzanleitung (Deutsch)](docs/ANLEITUNG.md)
@@ -141,7 +141,7 @@ You can change all of them. Everything in the config file is described in [Confi
 
 ## Good to know
 
-- Tested on SteamOS, Ubuntu 26.04 and Linux Mint 27. Other distributions with PipeWire should work, reports are welcome.
+- Tested on SteamOS, Ubuntu 26.04, Linux Mint 27 and Fedora 45 (KDE). Other distributions with PipeWire should work, reports are welcome.
 - The brightness of the display is set with the button on the back of the device, not by the software.
 - **Problems?** Start with `--debug` and add the newest log from `~/.local/state/hercules-stream/` (source checkout:
   `logs/`) to your [issue](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).

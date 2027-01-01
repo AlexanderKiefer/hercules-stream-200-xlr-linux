@@ -302,6 +302,7 @@ löscht sie dort. Nachrichten und Ankündigungen stehen im Profil, beim Teilen e
 
 | Problem | Lösung |
 |---|---|
+| KDE zeigt `Hercules_System` nicht im Lautstärke-Menü | Lautsprecher in der Leiste anklicken, im Menü **☰** oben im Fenster **Virtuelle Geräte anzeigen** einschalten |
 | `Hercules_System` fehlt | In den Toneinstellungen beim Hercules das Profil „Mehrkanal“ oder „Pro Audio“ wählen, Software neu starten |
 | Kein Ton aus einem Programm | Ausgabe des Programms auf „Default“ oder `Hercules_System` stellen, Balken und Stummschaltung prüfen |
 | Browser, Spotify oder Videoplayer sind leise oder stumm, obwohl ihr Regler oben ist | Auf Seite 1 den Regler **System** aufdrehen. Ihr Ton läuft durch ihn hindurch, beide Regler wirken zusammen. Für volle Lautstärke müssen beide oben sein, dazu der Kopfhörerregler |
@@ -320,6 +321,6 @@ Hilft das nicht, starte die Software mit `--debug` und melde das Problem mit dem
 
 - Twitch: Clip, Marker, Zuschauerzahl und Werbung während eines echten Streams, Abwehrmodus (nur gegen eine Nachbildung
   geprüft)
-- Andere Distributionen als SteamOS, Ubuntu 26.04 und Linux Mint 27, unter Ubuntu die Kürzel
+- Andere Distributionen als SteamOS, Ubuntu 26.04, Linux Mint 27 und Fedora 45 (KDE), unter Ubuntu die Kürzel
 - Line In, Optisch, Music und Aux als Regler
 - Der Eingang **Hercules_Audience** in OBS (am Gerät mit einem Testton geprüft)

@@ -214,10 +214,6 @@ DE = {
     "built-in function.":
         "mute:all schaltet alle Spuren im Gerät stumm. Link und Creator/Audience behalten zusätzlich ihre "
         "feste Funktion.",
-    "Night": "Nacht", "Round": "Rund", "Square": "Eckig", "Pixel": "Pixel", "Retro": "Retro",
-    "Ocean": "Ozean", "Synthwave": "Synthwave", "Light": "Hell", "Contrast": "Kontrast",
-    "Nebula": "Nebel", "Aurora": "Polarlicht", "Waves": "Wellen", "Mountains": "Berge", "Topo": "Höhenlinien",
-    "Hexagon": "Waben", "Lines": "Linien", "Bubbles": "Blasen", "Blocks": "Kacheln",
     "Background picture: 480 x 272 pixels fits exactly. Other sizes are scaled to fill the display "
     "and cut at the edges. PNG, JPG, WebP, BMP or GIF (no animation). It is shown with 256 colours, "
     "so soft gradients can show steps. Dark, calm pictures keep names and icons readable; the "
@@ -284,6 +280,8 @@ DE = {
         "Ohne das kann die Software nicht arbeiten. Starte sie einfach noch einmal, wenn du es einrichten möchtest.",
     "The sound needs one more package. Please install it, then start the software again:\n\n%s":
         "Für den Ton fehlt noch ein Paket. Bitte installiere es und starte die Software dann noch einmal:\n\n%s",
+    "The %s still does not let the software in. Please restart the PC and start the software again. If that does not help, tell us on the project page.":
+        "Das %s lässt die Software noch nicht zu. Bitte starte den PC neu und danach die Software. Hilft das nicht, melde es uns auf der Projektseite.",
     "Almost done. Please unplug the %s, plug it in again and then choose Yes.":
         "Fast fertig. Bitte zieh das %s ab, steck es wieder an und wähle dann Ja.",
     "The device keeps its page while you turn pages here":
