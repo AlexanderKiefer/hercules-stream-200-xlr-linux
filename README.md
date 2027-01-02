@@ -143,7 +143,7 @@ You can change all of them. Everything in the config file is described in [Confi
 
 ## Good to know
 
-- Tested on SteamOS, Ubuntu 26.04, Linux Mint 27, Fedora 45 (KDE), CachyOS (KDE) and Bazzite (KDE), each on a real PC with the device plugged in, not in a virtual machine. Other distributions with PipeWire should work, reports are welcome.
+- Tested on SteamOS, Ubuntu 26.04, Linux Mint 27, Fedora 45 (KDE), CachyOS (KDE) and Bazzite (KDE), each on a real PC with the device plugged in, not in a virtual machine. [What was tested, and what was not](docs/STATUS.md). Other distributions with PipeWire should work, reports are welcome.
 - The brightness of the display is set with the button on the back of the device, not by the software.
 - **Problems or ideas?** Use **Report a problem…** and **Suggest an idea…** in the settings. The report shows you everything
   that is in it and leaves out names and passwords. Or go straight to the [forms](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues/new/choose).
