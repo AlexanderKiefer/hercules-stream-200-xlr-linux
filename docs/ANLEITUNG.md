@@ -314,8 +314,20 @@ löscht sie dort. Nachrichten und Ankündigungen stehen im Profil, beim Teilen e
 | Display zeigt das Herstellerbild | 8 Sekunden warten, sonst Software neu starten |
 | Nach dem Ausstecken sind Lautstärken anders | Etwa 10 Sekunden warten, die Software stellt sie wieder her. Der Kopfhörerregler gehört nicht dazu |
 
-Hilft das nicht, starte die Software mit `--debug` und melde das Problem mit dem neuesten Protokoll aus
-`~/.local/state/hercules-stream/`.
+### Problem melden
+
+Hilft das nicht, sag uns Bescheid. Du brauchst dafür ein kostenloses Konto bei GitHub.
+
+1. **Einstellungen → Problem melden…** zeigt einen Bericht: Version, Linux-System, Gerät und die letzten Protokolle.
+2. **Kopieren und weiter zu GitHub** öffnet ein Formular im Browser.
+3. Schreib, was du gemacht hast und was passiert ist, klick in das Feld **Bericht**, drück Strg+V und schick es ab.
+
+Von selbst wird nichts verschickt. Passwörter, Anmeldungen und Namen von Personen, Programmen, Szenen und Kanälen stehen
+nicht im Bericht. Häng bitte keine Dateien aus `~/.local/state/hercules-stream/` an, darin können Namen stehen. Startet
+die Software nicht, [öffne das Formular hier](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues/new/choose)
+und schreib dein Linux-System dazu.
+
+**Idee vorschlagen…** daneben ist für Wünsche. Ein Daumen hoch für eine Idee, die es schon gibt, hilft auch.
 
 ## Noch nicht getestet
 

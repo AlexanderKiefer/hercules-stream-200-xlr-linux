@@ -93,13 +93,15 @@ A theme is a small text file, so [making your own](themes/README.md) is easy.
 Drag an action onto a button. The button shows on the device what is going on: the active scene is green, a running
 recording is red, a clip says whether it has worked. What cannot be undone, like ending the stream or clearing the chat,
 needs a press of a second. The sign-in stays on your computer and is never part of a profile or a backup. Clip, marker,
-viewers and ads are new and have not been tried in a real stream yet: [reports are welcome](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).
+viewers and ads are new and have not been tried in a real stream yet: [reports are welcome](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues/new/choose).
 
 ## Install
 
 1. Download the AppImage from [Releases](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/releases/latest).
-2. Double-click it and confirm the question. On SteamOS that is all. If nothing happens on your system, make it
-   executable first: `chmod +x Hercules-Stream-200-XLR-Linux-x86_64.AppImage`
+2. Double-click it and confirm the question. On SteamOS that is all. If nothing happens, allow it to run first: leave it
+   in **Downloads**, right-click → **Properties**, switch on **Executable as Program** (Ubuntu) or allow running it under
+   **Permissions** (Linux Mint, KDE), then double-click it again.
+   In a terminal: `chmod +x Hercules-Stream-200-XLR-Linux-x86_64.AppImage`
 
 3. In the sound settings, select **Hercules_System** as output and **Hercules_XLR_Pure** as input. Use
    Hercules_XLR_Pure as microphone in Discord too. The *Multichannel* input that Linux may choose by itself
@@ -143,8 +145,8 @@ You can change all of them. Everything in the config file is described in [Confi
 
 - Tested on SteamOS, Ubuntu 26.04, Linux Mint 27, Fedora 45 (KDE), CachyOS (KDE) and Bazzite (KDE), each on a real PC with the device plugged in, not in a virtual machine. Other distributions with PipeWire should work, reports are welcome.
 - The brightness of the display is set with the button on the back of the device, not by the software.
-- **Problems?** Start with `--debug` and add the newest log from `~/.local/state/hercules-stream/` (source checkout:
-  `logs/`) to your [issue](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).
+- **Problems or ideas?** Use **Report a problem…** and **Suggest an idea…** in the settings. The report shows you everything
+  that is in it and leaves out names and passwords. Or go straight to the [forms](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues/new/choose).
 
 ## Why this project exists
 

@@ -67,6 +67,7 @@ PANEL_W, PANEL_H = 480, 272
 DRAW = 4                                                   # drawn larger, then reduced smoothly
 COLW = PANEL_W // 4
 PROJECT_URL = "https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux"
+FORM = PROJECT_URL + "/issues/new?template=%s.yml"
 ORIGINAL_URL = "https://github.com/cont1nuity/hercules-stream-linux"
 
 COLOR_NAMES = ["red", "orange", "amber", "yellow", "lime", "green", "teal", "cyan",
@@ -455,6 +456,7 @@ class ConfigUI:
                                  self.drop_place)
         self.canvas.pack()
         self.canvas.toggle, self.canvas.rename = self.toggle_lock, self.rename_page
+        self.report_window = None
         self.view = self.canvas                  # in the streamer mode perhaps a compact.CompactView
         self.streamer = load_streamer()
         self.canvas.pin, self.canvas.pinned = self.toggle_pin, self.streamer["pin"]
@@ -1570,6 +1572,11 @@ class ConfigUI:
                                              "renews it when something has changed.\n\nTo give a profile "
                                              "away, use Share profile in the menu beside its name."))
 
+        row = ttk.Frame(f)
+        row.pack(anchor="w", pady=(0, 14))
+        ttk.Button(row, text=T("Report a problem…"), command=self.report_problem).pack(side="left", padx=(0, 6))
+        ttk.Button(row, text=T("Suggest an idea…"), command=lambda: self._open_url(FORM % "idea")).pack(side="left")
+
         def line(text, pady=(0, 4), **kw):
             ttk.Label(f, text=text, wraplength=SIDE_W, justify="left", **kw).pack(anchor="w", pady=pady)
 
@@ -1590,7 +1597,6 @@ class ConfigUI:
         row = ttk.Frame(f)
         row.pack(anchor="w", pady=2)
         link(T("Quick guide"), guide_url(), row)
-        link(T("Report a problem"), PROJECT_URL + "/issues", row)
         line(T("Based on hercules-stream-linux by cont1nuity, made for the Hercules Stream 100."),
              pady=(8, 2))
         row = ttk.Frame(f)
@@ -1599,6 +1605,13 @@ class ConfigUI:
         link(T("Project page on GitHub"), PROJECT_URL, row)
         line(T("Free software under the GNU General Public License, version 3 or later. "
                "Font: Noto Sans (SIL Open Font License 1.1)."), pady=(8, 0), foreground=self.th.muted)
+
+    def report_problem(self):
+        """Shows what goes with it, then the form on GitHub."""
+        import reportwin
+        if self.report_window and self.report_window.winfo_exists():
+            return self.report_window.lift()
+        self.report_window = reportwin.ReportWindow(self.root, self.th, len(self.page_vars), FORM % "problem", self._open_url)
 
     def _name_pages(self):
         names = [v["name"].get() or "Page" for v in self.page_vars]

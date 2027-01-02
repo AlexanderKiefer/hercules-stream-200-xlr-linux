@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
+## [1.7.6] - 2027-01-02
+
+### Added
+- **Report a problem** in the settings shows a report with the version, the Linux system, the device and the last run logs,
+  copies it and opens a form on GitHub. It holds no passwords and no names of people, programs, scenes or channels, and
+  nothing is sent by itself.
+- **Suggest an idea** opens a second, shorter form.
+
 ## [1.7.5] - 2027-01-02
 
 ### Added

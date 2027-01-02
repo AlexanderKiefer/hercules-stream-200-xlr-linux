@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Quick guide, "If something does not work"
+    url: https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/blob/master/docs/GUIDE.md#if-something-does-not-work
+    about: The most common problems and their solutions.
+  - name: Kurzanleitung, „Wenn etwas nicht klappt“
+    url: https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/blob/master/docs/ANLEITUNG.md#wenn-etwas-nicht-klappt
+    about: Die häufigsten Probleme und ihre Lösungen.

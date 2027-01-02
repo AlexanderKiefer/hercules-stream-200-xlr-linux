@@ -1,0 +1,36 @@
+name: Problem / Problem melden
+description: Something does not work. / Etwas geht nicht.
+labels: ["bug", "new"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or German, or in your own language. Everything here is public: no passwords and no raw log files, they can contain names.
+        The report comes from the software: **Settings → Report a problem…**
+
+        Schreib auf Deutsch oder Englisch. Alles hier ist öffentlich: keine Passwörter und keine rohen Protokolldateien, darin können Namen stehen.
+        Den Bericht macht die Software: **Einstellungen → Problem melden…**
+  - type: textarea
+    id: did
+    attributes:
+      label: What did you do? / Was hast du gemacht?
+      placeholder: Pressed button 2. / Taste 2 gedrückt.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened? / Was ist passiert?
+      placeholder: There is no sound any more. / Es kommt kein Ton mehr.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report / Bericht
+      description: |
+        The software has copied it, paste it here with Ctrl+V. If the software does not start, write your Linux system and its version instead.
+        Die Software hat ihn kopiert, hier mit Strg+V einfügen. Startet die Software nicht, schreib stattdessen dein Linux-System und die Version.
+      render: text
+    validations:
+      required: true

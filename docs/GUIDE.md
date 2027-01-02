@@ -310,8 +310,19 @@ deletes it there. Messages and announcements are in the profile, they are left o
 | The display shows the factory picture | Wait 8 seconds, otherwise restart the software |
 | Volumes differ after unplugging | Wait about 10 seconds, the software puts them back. The headphone dial is not included |
 
-If that does not help, start the software with `--debug` and report the problem with the newest log from
-`~/.local/state/hercules-stream/`.
+### Report a problem
+
+If that does not help, tell us. You need a free account at GitHub.
+
+1. **Settings → Report a problem…** shows a report: version, Linux system, device and the last run logs.
+2. **Copy and go to GitHub** opens a form in the browser.
+3. Say what you did and what happened, click into the field **Report**, press Ctrl+V and send it.
+
+Nothing is sent by itself. Passwords, sign-ins and names of people, programs, scenes and channels are not in the report.
+Please do not attach the files from `~/.local/state/hercules-stream/`, they can contain names. If the software does not
+start, [open the form here](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues/new/choose) and write down your Linux system.
+
+**Suggest an idea…** beside it is for wishes. A thumbs up for an idea that is already there helps, too.
 
 ## Not tested yet
 

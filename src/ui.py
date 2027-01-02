@@ -111,6 +111,7 @@ def selftest():
     import obs
     import panel
     import profiles
+    import report
     import themes
     ok = i18n.selftest() and ok
     ok = firstrun.selftest() and ok
@@ -126,6 +127,7 @@ def selftest():
     ok = discord.selftest() and ok
     ok = twitch.selftest() and ok
     ok = actions.selftest() and ok
+    ok = report.selftest() and ok
     import updates
     ok = updates.selftest() and ok
     ok = panel.selftest(cfg) and ok

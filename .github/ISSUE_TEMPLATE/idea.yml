@@ -1,0 +1,19 @@
+name: Idea / Idee
+description: You miss something or have a suggestion. / Dir fehlt etwas oder du hast einen Vorschlag.
+labels: ["enhancement", "new"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Is your idea already in [the list](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement+sort%3Areactions-%2B1-desc)? Then give it a thumbs up there. Everything here is public.
+        Gibt es deine Idee schon in [der Liste](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement+sort%3Areactions-%2B1-desc)? Dann gib ihr dort einen Daumen hoch. Alles hier ist öffentlich.
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would you like? / Was wünschst du dir?
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: What would you use it for? / Wofür würdest du es nutzen?
