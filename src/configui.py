@@ -553,7 +553,8 @@ class ConfigUI:
         if self.streamer["form"] != "large":
             self.canvas.pack_forget()
             self.view = view = compact.CompactView(self.canvas.master, self.th, self.rend.icon_rgba,
-                                                   self.streamer["form"] == "upright")
+                                                   self.streamer["form"] == "upright", self.th.background and
+                                                   panel.background_image(self.rend, self.th.background))
             view.toggle, self.hint = self.toggle_lock, Tooltip(view, "", 900, pointer=True)
             view.hint = self._hint
             view.pack()

@@ -48,11 +48,11 @@ verbose         = false  # log each action
 # [ui] and all per-page icons/labels/colors fields are optional. The display uses
 # background, icons, labels, colors, vu_bg_color and vu_cap_color.
 [ui]
-background     = "#101018"  # display background: a color, a name from backgrounds/ or the path of a picture (480x272)
+background     = "nebula"  # display background: a color, a name from backgrounds/ or the path of a picture (480x272)
 check_updates  = true    # AppImage only: on startup check GitHub for a newer release and notify
                         # (the tray's "Check for updates automatically" toggles this too)
-vu_cap_color   = "#ffffff"  # marker on the level bars
-vu_bg_color    = "#20a820"  # level bars: background
+vu_cap_color   = "#f0e6ff"  # marker on the level bars
+vu_bg_color    = "#241a3f"  # level bars: background
 tray           = true   # system-tray icon: config quick-open, start-at-login toggle, quit
                         # (needs python dbus-next — bundled in the AppImage; repo runs:
                         # pacman -S python-dbus-next / pip install dbus-next)
@@ -76,7 +76,7 @@ labels        = ["XLR", "System", "Discord", "Game"]
 # A lane entry may also be a LIST of up to 16 colors = a vertical gradient (bottom->top),
 # e.g. ["green", "yellow"]; the device blends between the stops. The warning band / clip
 # zone from [ui] always sit on top of the body color.
-colors        = ["red", "blue", "discord", "green"]
+colors        = ["#ff5fa2", "#8b7bff", "#4fc3ff", "#c77dff"]
 button_icons  = ["mic-mute", "volume-mute", "volume-mute", "volume-mute"]
 button_labels = ["Mute XLR", "Mute System", "Mute Discord", "Mute Game"]
 
@@ -86,7 +86,7 @@ lanes = ["spotify", "browser", "vlc|mpv", "default"]
 buttons = ["mute:spotify", "mute:browser", "none", "page:next"]
 icons         = ["music", "browser", "video", "volume"]
 labels        = ["Spotify", "Browser", "Media", "Master"]
-colors        = ["green", "orange", "purple", "blue"]
+colors        = ["#ff5fa2", "#8b7bff", "#4fc3ff", "#c77dff"]
 button_icons  = ["volume-mute", "volume-mute", "", "arrow-right"]
 button_labels = ["Mute Spot.", "Mute Brws.", "", "Next"]
 

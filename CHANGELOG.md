@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      "## [X.Y.Z] - YYYY-MM-DD" and tag vX.Y.Z. The release workflow pulls that section
      into the GitHub release notes automatically (packaging/changelog-section.sh). -->
 
-## [Unreleased]
+## [1.7.5] - 2027-01-02
 
 ### Added
 - An entry among the programs of the desktop after the first start of the AppImage, so that it can be started again
@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Knobs for programs work while the program plays nothing. The volume is set as soon as it starts to.
 - **Start at login** and **Check for updates automatically** in the start message, ticked the first time. Nothing is
   searched before the message is closed.
+- Tested on Ubuntu 26.04, Linux Mint 27, Fedora 45, CachyOS and Bazzite, each on a real PC with the device.
 - Microphone: a template for the fifine AM8T at a distance of about 30 cm.
 - A button that gives the software the right to press keys, next to the field for a keyboard shortcut.
 
@@ -26,8 +27,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   are created without a question.
 - Without a chosen language the software uses the one of the system, if there is a translation.
 - The search for updates is on unless it was switched off.
+- Compact view: it has the picture of the design behind it and is almost a third lower. The icon is inside the knob,
+  the volume and the level are rings around it.
 - Compact view: the list of pages stays open, so that several can be chosen one after the other,
   and its ticks can be seen on dark designs.
+- New installations start with the background Nebula and its colours. Settings that were never changed follow.
+- KDE shows the outputs and inputs of the software in its volume menu without "Show virtual devices", once the PC was
+  started again.
 - Designs and backgrounds have the same names in every language.
 - The open padlock looks like one.
 - The page button of the device releases the pin of the streamer mode, and the window follows again.

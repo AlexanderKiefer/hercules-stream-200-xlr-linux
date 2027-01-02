@@ -8,7 +8,7 @@
 
 [![Release](https://img.shields.io/github/v/release/AlexanderKiefer/hercules-stream-200-xlr-linux?label=version&color=8b5cf6)](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/releases/latest)
 [![CI](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/actions/workflows/ci.yml)
-![Tested on SteamOS, Ubuntu, Linux Mint and Fedora](https://img.shields.io/badge/tested%20on-SteamOS%20%7C%20Ubuntu%20%7C%20Mint%20%7C%20Fedora-1a9fff)
+![Tested on SteamOS, Ubuntu, Linux Mint, Fedora, CachyOS and Bazzite](https://img.shields.io/badge/tested%20on-SteamOS%20%7C%20Ubuntu%20%7C%20Mint%20%7C%20Fedora%20%7C%20CachyOS%20%7C%20Bazzite-1a9fff)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
 [**Download**](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/releases/latest) · [Quick guide](docs/GUIDE.md) · [Kurzanleitung (Deutsch)](docs/ANLEITUNG.md)
@@ -64,10 +64,10 @@ the real one:
 
 ### The same as a small bar
 
-![Compact view with two pages: icon, knob and button, live levels inside the knobs](docs/images/compact.png)
+![Compact view with two pages: the icons are inside the knobs, volume and live levels are rings around them](docs/images/compact.png)
 
 No room for the large picture? The symbol beside the padlock makes it a small bar, lying or upright, with one page or
-several. The ring is the volume, the two halves inside are the live levels: left for you, right for your stream. Fields
+several. The outer ring is the volume, the two halves of the inner one are the live levels: left for you, right for your stream. Fields
 without a function take no room.
 
 ### Microphone
@@ -141,7 +141,7 @@ You can change all of them. Everything in the config file is described in [Confi
 
 ## Good to know
 
-- Tested on SteamOS, Ubuntu 26.04, Linux Mint 27 and Fedora 45 (KDE). Other distributions with PipeWire should work, reports are welcome.
+- Tested on SteamOS, Ubuntu 26.04, Linux Mint 27, Fedora 45 (KDE), CachyOS (KDE) and Bazzite (KDE), each on a real PC with the device plugged in, not in a virtual machine. Other distributions with PipeWire should work, reports are welcome.
 - The brightness of the display is set with the button on the back of the device, not by the software.
 - **Problems?** Start with `--debug` and add the newest log from `~/.local/state/hercules-stream/` (source checkout:
   `logs/`) to your [issue](https://github.com/AlexanderKiefer/hercules-stream-200-xlr-linux/issues).

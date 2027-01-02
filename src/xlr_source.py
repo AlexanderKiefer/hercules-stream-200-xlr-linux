@@ -16,6 +16,11 @@ HINT = ("select the 'Multichannel' or 'Pro Audio' profile for the Hercules Strea
         "in the system's sound settings, then restart")
 
 
+# KDE hides virtual devices in its volume menu until "Show virtual devices" is on. These stand for sockets and tracks of
+# a real device, so they say so; PipeWire would mark them as virtual by itself.
+PROPS = '"device.description=%s node.virtual=false"'
+
+
 def _run(*args):
     # untranslated output, whatever the desktop language is
     env = dict(os.environ, LC_ALL="C.UTF-8", LANGUAGE="")
@@ -119,7 +124,7 @@ def _ensure_source(name, first, channel_map):
                 "source_name=" + name,
                 "channels=2", "master_channel_map=" + pair,
                 "channel_map=" + channel_map, "remix=no",
-                "source_properties=device.description=" + name]
+                "source_properties=" + PROPS % name]
         r = _run(*args)
         if r.returncode:
             print(name + ": failed to create source: " + r.stderr.strip())
@@ -168,7 +173,7 @@ def ensure_sinks():
             r = _run("pactl", "load-module", "module-remap-sink", "master=" + master,
                      "sink_name=" + name, "channels=2", "master_channel_map=" + pair,
                      "channel_map=front-left,front-right", "remix=no",
-                     "sink_properties=device.description=" + name)
+                     "sink_properties=" + PROPS % name)
             if r.returncode:
                 print("Hercules outputs: failed to create %s: %s" % (name, r.stderr.strip()))
             else:

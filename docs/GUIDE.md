@@ -139,8 +139,8 @@ There is no level for Optical. A second click on the padlock brings the settings
 Knobs and buttons in the window then belong to the page shown there. The page on the device is outlined at the top. A
 second click releases it, and so does the page button of the device.
 
-**Compact:** the symbol beside the padlock changes the view: large, lying bar, upright bar. In the bar the ring of a knob is
-its volume, the two halves inside are the levels (left Creator, right Audience). Names appear when you point at something.
+**Compact:** the symbol beside the padlock changes the view: large, lying bar, upright bar. In the bar the outer ring of a knob is
+its volume, the two halves of the inner one are the levels (left Creator, right Audience). Names appear when you point at something.
 Under **Settings**, **Compact view** chooses which pages the bar shows, several at once if you like.
 A field whose knob and button are both empty is left out.
 
@@ -298,7 +298,7 @@ deletes it there. Messages and announcements are in the profile, they are left o
 
 | Problem | Solution |
 |---|---|
-| KDE does not list `Hercules_System` in its volume menu | Click the speaker in the panel and turn on **Show virtual devices** in the menu **☰** at the top |
+| KDE does not list `Hercules_System` in its volume menu | Restart the PC once after an update from 1.7.4 or older. If it is still missing: click the speaker in the panel and turn on **Show virtual devices** in the menu **☰** at the top |
 | `Hercules_System` is missing | Select the "Multichannel" or "Pro Audio" profile for the Hercules in the sound settings, restart the software |
 | No sound from a program | Set its output to "Default" or `Hercules_System`, check level and mute |
 | Browser, Spotify or video player are quiet or silent although their knob is up | Turn up the **System** knob on page 1. Their sound runs through it, both knobs work together. For full volume both have to be up, and the headphone dial too |
@@ -316,6 +316,6 @@ If that does not help, start the software with `--debug` and report the problem 
 ## Not tested yet
 
 - Twitch: clip, marker, viewers and ad during a real stream, shield mode (only checked against a copy)
-- Distributions other than SteamOS, Ubuntu 26.04, Linux Mint 27 and Fedora 45 (KDE), and shortcuts on Ubuntu
+- Distributions other than SteamOS, Ubuntu 26.04, Linux Mint 27, Fedora 45 (KDE), CachyOS (KDE) and Bazzite (KDE), and shortcuts on Ubuntu
 - Line in, optical, music and aux on a knob
 - The input **Hercules_Audience** in OBS (checked on the device with a test tone)
